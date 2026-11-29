@@ -210,6 +210,14 @@ describe('shanghai formats', () => {
     const loin = x01Live([pr, pr], [170, 8], 0, 0, [501, 501], 'double', [0, 0]);
     expect(loin[1]).toBeGreaterThan(0.75);
   });
+  it('Count Up : plus aucune chance de revenir = 0 % et 100 %, pas « <1 » ni « >99 »', async () => {
+    const { liveChances } = await import('../src/engine/livechance.js');
+    const D = (seg, mult) => ({ seg, mult });
+    const game = { id: 'z', mode: 'countup', settings: { rounds: 1 }, player_ids: ['a', 'b'] };
+    // 1 seule manche : a marque 180, b a lancé 0 puis 0 puis 0 ; fini pour b, a a déjà tout fait aussi -> partie terminée, rien à calculer
+    const mid = liveChances(game, { order: ['a', 'b'], darts: [D(20, 3), D(20, 3), D(20, 3), D(0, 0), D(0, 0)] }, []);
+    expect(mid).toEqual({ a: 1, b: 0 }); // b a 0 pt, il lui reste 1 fléchette (max 60) : a ne peut plus perdre
+  });
   it('indice de précision : voisins corrects, côté opposé très mauvais', async () => {
     const { dartPrecision } = await import('../src/engine/precision.js');
     const mean = (t, segs) => segs.reduce((p, x) => p + dartPrecision(t, x), 0) / segs.length;

@@ -4,7 +4,7 @@ import { runLeg, legsWon } from '../engine/runner.js';
 import { MODE_LABEL, CRICKET_NUMS, isTraining, shanghaiNumbers, atcTargets, startOf, hasHandicap, BASEBALL_INNINGS, countUpRounds, killerNumbers, killerTargets } from '../engine/modes.js';
 import { dartLabel, dartScore, suggestCheckout } from '../lib/board.js';
 import { Dartboard } from '../components/Dartboard.jsx';
-import { ShanghaiTargets, CricketTarget, shanghaiLine, colorOf } from '../components/Targets.jsx';
+import { ShanghaiTargets, CricketTarget, shanghaiLine, colorOf, fmtChance } from '../components/Targets.jsx';
 import { shanghaiAdvanced } from '../engine/advanced.js';
 import { Icon, Seg, Sheet, Switch, TopBar, tap } from '../components/ui.jsx';
 import { PlayerOrder, shuffle } from '../components/PlayerOrder.jsx';
@@ -390,7 +390,8 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
     const h = setTimeout(() => { try { const c = liveChances(game, leg, history); if (c) setLiveShown(c); } catch { /* pas de pourcentage plutôt qu'un plantage */ } }, 60);
     return () => clearTimeout(h);
   }, [game.mode, r.turns.length, r.current?.darts.length, r.over, r.awaiting]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chancesAll = x01Chances || chancesShown || (LIVE_MODES.includes(game.mode) ? liveShown : null);
+  // partie finie : plus de pourcentage (les valeurs gardées en mémoire seraient périmées)
+  const chancesAll = r.over ? null : (x01Chances || chancesShown || (LIVE_MODES.includes(game.mode) ? liveShown : null));
 
   if (leg.done) {
     return training
@@ -572,7 +573,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
         right={<button className="icon-btn" aria-label="Options" onClick={() => setMenu(true)}><Icon.More /></button>}
       />
 
-      {game.mode === 'shanghai' && <ShanghaiTargets r={r} game={game} players={byId} thrower={thrower} scrollRef={scoresRef} currentNum={r.over ? null : (typeof info?.a === 'number' ? info.a : null)} size={r.ps.length > 3 ? 64 : r.ps.length > 2 ? 84 : 96} fill={input === 'buttons'} chances={chancesShown} />}
+      {game.mode === 'shanghai' && <ShanghaiTargets r={r} game={game} players={byId} thrower={thrower} scrollRef={scoresRef} currentNum={r.over ? null : (typeof info?.a === 'number' ? info.a : null)} size={r.ps.length > 3 ? 64 : r.ps.length > 2 ? 84 : 96} fill={input === 'buttons'} chances={r.over ? null : chancesShown} />}
       {!training && game.mode !== 'cricket' && game.mode !== 'shanghai' && (
         <div className="scores" ref={scoresRef}>
           {r.ps.map((p, i) => {
@@ -583,13 +584,13 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
                   <div className="n">{byId[p.id]?.name || '?'}{p.killer && !p.out ? ' ☠' : ''}</div>
                   <div className="kl-row"><span className="kl-num">{p.num}</span><span className="kl-hearts">{p.out ? '☠' : '♥'.repeat(Math.max(p.lives, 0))}</span></div>
                   <div className="s kl-status">{p.out ? 'éliminé' : p.killer ? (() => { const tg = killerTargets(p, r.ps); return tg.length ? `☠ vise ${tg.map((n) => `D${n}`).join(' · ')}` : '☠ killer'; })() : `D${p.num} pour devenir killer`}</div>
-                  {chancesAll && chancesAll[p.id] != null && <div className="s x01-chance">{chancesAll[p.id] < 0.01 ? '<1' : chancesAll[p.id] > 0.99 ? '>99' : Math.round(chancesAll[p.id] * 100)}%</div>}
+                  {chancesAll && chancesAll[p.id] != null && <div className="s x01-chance">{fmtChance(chancesAll[p.id])}%</div>}
                 </>) : (<>
                 <div className="n">{byId[p.id]?.name || '?'}</div>
                 <div className="v">{ci.v}</div>
                 <div className="s">{ci.s}</div>
                 {ci.s2 && <div className="s">{ci.s2}</div>}
-                {chancesAll && chancesAll[p.id] != null && <div className="s x01-chance">{chancesAll[p.id] < 0.01 ? '<1' : chancesAll[p.id] > 0.99 ? '>99' : Math.round(chancesAll[p.id] * 100)}%{r.ps.length <= 3 ? ' de chances' : ''}</div>}
+                {chancesAll && chancesAll[p.id] != null && <div className="s x01-chance">{fmtChance(chancesAll[p.id])}%{r.ps.length <= 3 ? ' de chances' : ''}</div>}
                 </>)}
                 {(() => { const lt = lastTurnOf(r, i); return lt ? (
                   <div className="last-turn" aria-label="Tour précédent">

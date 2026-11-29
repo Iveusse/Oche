@@ -3,6 +3,8 @@ import React from 'react';
 import { ORDER } from '../lib/board.js';
 import { shanghaiNumbers, CRICKET_NUMS } from '../engine/modes.js';
 
+// 0 et 100 seulement quand c'est mathématiquement joué ; sinon « <1 » et « >99 »
+export const fmtChance = (v) => (v <= 0 ? '0' : v >= 1 ? '100' : v < 0.01 ? '<1' : v > 0.99 ? '>99' : String(Math.round(v * 100)));
 export const PLAYER_COLORS = ['#c8f031', '#5fc8ff', '#ff9f5a', '#f07bd0', '#7be0b0', '#b49cff'];
 export const colorOf = (players, id, i) => players?.[id]?.color || PLAYER_COLORS[i % PLAYER_COLORS.length];
 
@@ -73,7 +75,7 @@ export function ShanghaiTargets({ r, game, players, thrower, currentNum = null, 
           <div key={p.id} className={`score-card sh-card ${i === thrower && currentNum != null ? 'on' : ''}`}>
             <ShanghaiTarget hits={shanghaiHits(r, i, s)} current={i === thrower ? currentNum : null} color={colorOf(players, p.id, i)} size={size} from={nums[0]} to={nums[nums.length - 1]} />
             <div className="sh-name"><span className="n" style={{ color: colorOf(players, p.id, i) }}>{players[p.id]?.name || '?'}</span><b>{p.pts}</b></div>
-            {chances && chances[p.id] != null && <div className="sh-chance" title="Chances de gagner la partie">{chances[p.id] < 0.01 ? '<1' : chances[p.id] > 0.99 ? '>99' : Math.round(chances[p.id] * 100)}%</div>}
+            {chances && chances[p.id] != null && <div className="sh-chance" title="Chances de gagner la partie">{fmtChance(chances[p.id])}%</div>}
           </div>
         );
       })}

@@ -50,11 +50,16 @@ export function liveChances(game, leg, history, iters = 150, budgetMs = 220) {
     const pts = base.ps.map((p) => p.pts);
     // volée en cours : elle compte comme déjà entamée (ses points sont dans pts), il reste donc moins à jouer
     if (base.current) done[base.current.p] += base.current.darts.length / 3;
+    // joué d'avance : un joueur qui ne peut plus rattraper le meilleur (même avec que des triples 20) a 0 %, et s'il ne reste que lui, 100 %
+    const maxPts = pts.map((v, i) => v + 60 * 3 * Math.max(rounds - done[i], 0));
+    const alive = pts.map((_, i) => pts.every((v, j) => j === i || maxPts[i] >= v));
+    if (alive.filter(Boolean).length === 1) return Object.fromEntries(ids.map((id, i) => [id, alive[i] ? 1 : 0]));
     const wins = new Array(n).fill(0);
     const m = stats.map((s) => (s.turns >= 6 ? { avg: s.turnAvg, sd: Math.max(s.sd || 0, 6) } : { avg: 30, sd: 15 }));
     for (let it = 0; it < 2000; it++) {
       let best = -1; let bv = -Infinity;
       for (let i = 0; i < n; i++) {
+        if (!alive[i]) continue;
         const left = Math.max(rounds - done[i], 0);
         const v = pts[i] + m[i].avg * left + gauss(R) * m[i].sd * Math.sqrt(left);
         if (v > bv) { bv = v; best = i; }
