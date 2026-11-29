@@ -48,6 +48,8 @@ function LegTable({ game, leg, r, byId }) {
   const rounds = [];
   for (const t of r.turns) (rounds[Math.floor(t.nth ?? 0)] ||= Array(n).fill(null))[t.p] = t;
   const x01 = game.mode === 'x01';
+  const cum = game.mode === 'shanghai' || game.mode === 'baseball' || game.mode === 'countup'; // jeux aux points cumulés : total courant par joueur
+  const run = leg.order.map(() => 0);
   return (
     <div className="gd-table" style={{ gridTemplateColumns: `28px repeat(${n}, minmax(0, 1fr))` }}>
       <span />
@@ -62,6 +64,7 @@ function LegTable({ game, leg, r, byId }) {
           {row.map((t, j) => {
             if (!t) return <span key={j} className="gd-c" />;
             const pts = t.bust ? 0 : t.darts.reduce((a, d) => a + (d.pts || 0), 0);
+            if (cum) run[j] += pts;
             const main = x01 ? (t.bust ? 'bust' : t.finished ? '✓' : t.darts[0].remBefore - pts)
               : game.mode === 'cricket' ? t.darts.reduce((a, d) => a + (d.marks || 0), 0)
               : game.mode === 'killer' ? (t.darts.filter((d) => d.victim).length ? `☠ ${t.darts.filter((d) => d.victim).length}` : t.darts.some((d) => d.becameKiller) ? 'K' : '-') : pts;
@@ -69,11 +72,16 @@ function LegTable({ game, leg, r, byId }) {
               <span key={j} className={`gd-c ${t.finished ? 'fin' : ''} ${t.bust ? 'bust' : ''}`}>
                 <b>{main}</b>
                 <small>{x01 && !t.bust ? `${pts} · ` : ''}{t.darts.map((d) => short(game.mode, d)).join(' ')}</small>
+                {cum && <small className="gd-tot">total {run[j]}</small>}
               </span>
             );
           })}
         </React.Fragment>
       ))}
+      {cum && (<>
+        <span className="gd-r">Σ</span>
+        {run.map((v, j) => <span key={j} className="gd-c gd-sum"><b>{v}</b><small>points</small></span>)}
+      </>)}
     </div>
   );
 }
