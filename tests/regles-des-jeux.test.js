@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hitTest, zoneCenter, suggestCheckout, dartLabel, ORDER } from '../src/lib/board.js';
+import { hitTest, zoneCenter, suggestCheckout, suggestFinish, dartLabel, ORDER } from '../src/lib/board.js';
 import { runLeg } from '../src/engine/runner.js';
 import { playerStats } from '../src/engine/stats.js';
 import { shanghaiNeed, shanghaiDecided } from '../src/screens/Play.jsx';
@@ -23,6 +23,11 @@ describe('board', () => {
     expect(suggestCheckout(1)).toBeNull();
     expect(suggestCheckout(121, 'single').map(dartLabel)).toEqual(['T20', 'T20', '1']);
     expect(suggestCheckout(61, 'single', 2).map(dartLabel)).toEqual(['T20', '1']);
+    // sortie simple : le finish conseillé finit quand même sur un double si c'est possible
+    expect(suggestFinish(40, 'single', 1).map(dartLabel)).toEqual(['D20']);
+    expect(suggestFinish(60, 'single', 3).at(-1).mult).toBe(2);
+    expect(suggestFinish(60, 'single', 1).map(dartLabel)).toEqual(['T20']); // une seule fléchette : pas de double à 60, repli sur le triple
+    expect(suggestFinish(19, 'single', 1).map(dartLabel)).toEqual(['19']);
     expect(suggestCheckout(100, 'double', 2).map(dartLabel)).toEqual(['T20', 'D20']);
   });
 });

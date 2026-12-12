@@ -112,3 +112,10 @@ export function suggestCheckout(rem, out = 'double', darts = 3) {
   checkoutCache[key] = res;
   return res;
 }
+
+// Finish conseillé à l'écran : on termine toujours sur un double quand c'est possible, même en sortie simple
+// (c'est le finish à travailler). Sinon, repli sur la sortie simple (ex. 19 ou 59 : aucun double possible dans les fléchettes qui restent).
+export function suggestFinish(rem, out = 'double', darts = 3) {
+  if (out === 'single') return suggestCheckout(rem, 'double', darts) || suggestCheckout(rem, 'single', darts);
+  return suggestCheckout(rem, out, darts);
+}

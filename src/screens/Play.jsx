@@ -2,7 +2,7 @@ import { CO_LEVELS, rateOf, nextLevel } from '../engine/checkout.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { runLeg, legsWon } from '../engine/runner.js';
 import { MODE_LABEL, CRICKET_NUMS, isTraining, shanghaiNumbers, atcTargets, startOf, hasHandicap, BASEBALL_INNINGS, countUpRounds, killerNumbers, killerTargets } from '../engine/modes.js';
-import { dartLabel, dartScore, suggestCheckout } from '../lib/board.js';
+import { dartLabel, dartScore, suggestFinish } from '../lib/board.js';
 import { Dartboard } from '../components/Dartboard.jsx';
 import { ShanghaiTargets, CricketTarget, shanghaiLine, colorOf, fmtChance } from '../components/Targets.jsx';
 import { shanghaiAdvanced } from '../engine/advanced.js';
@@ -55,11 +55,11 @@ function rerouteSpeech(game, before, after) {
   const thrown = cur ? cur.darts.length : 0;
   const psB = before.ps[p]; const psA = after.ps[p];
   if (game.mode === 'x01' && !psA.opened) return null;
-  const routeB = psB.rem <= 170 ? suggestCheckout(psB.rem, out, 3 - thrown) : null;
+  const routeB = psB.rem <= 170 ? suggestFinish(psB.rem, out, 3 - thrown) : null;
   if (!routeB) return null; // on n'était pas sur un finish
   const d = cur2.darts[cur2.darts.length - 1];
   if (d.seg === routeB[0].seg && d.mult === routeB[0].mult) return null; // fléchette conforme : rien à dire
-  const routeA = suggestCheckout(psA.rem, out, 3 - cur2.darts.length);
+  const routeA = suggestFinish(psA.rem, out, 3 - cur2.darts.length);
   return routeA ? `Reste ${psA.rem}. ${routeA.map(dartWords).join(', ')}` : null;
 }
 
@@ -76,7 +76,7 @@ function nextSpeech(game, leg, r, byId) {
   const who = solo ? '' : `${name(i)}. `;
   if (game.mode === 'x01' || game.mode === 'train-checkout') {
     const out = game.mode === 'x01' ? (game.settings.out || 'single') : 'double';
-    const route = ps.rem <= 170 && (game.mode !== 'x01' || ps.opened) ? suggestCheckout(ps.rem, out, 3) : null;
+    const route = ps.rem <= 170 && (game.mode !== 'x01' || ps.opened) ? suggestFinish(ps.rem, out, 3) : null;
     return `${who}Reste ${ps.rem}${route ? `. ${route.map(dartWords).join(', ')}` : ''}`;
   }
   if (game.mode === 'atc' || game.mode === 'train-atc' || game.mode === 'train-doubles') {
@@ -545,7 +545,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   const coOut = game.mode === 'x01' ? (s.out || 'single') : 'double';
   if (coMode && !r.awaiting && !shown?.bust && (game.mode !== 'x01' || tps.opened) && tps.rem > 0 && tps.rem <= 180) {
     const left = 3 - tDarts.length;
-    const route = suggestCheckout(tps.rem, coOut, left);
+    const route = suggestFinish(tps.rem, coOut, left);
     if (route) checkout = { route, done: tDarts };
     else if (tDarts.length > 0 && tps.rem <= 170) checkout = { none: `Pas de finish en ${left} fléchette${left > 1 ? 's' : ''}` };
   }
