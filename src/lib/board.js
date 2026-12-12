@@ -113,9 +113,42 @@ export function suggestCheckout(rem, out = 'double', darts = 3) {
   return res;
 }
 
-// Finish conseillé à l'écran : on termine toujours sur un double quand c'est possible, même en sortie simple
-// (c'est le finish à travailler). Sinon, repli sur la sortie simple (ex. 19 ou 59 : aucun double possible dans les fléchettes qui restent).
+// Finish conseillé à l'écran : le chemin le plus JOUABLE, pas le plus brillant sur le papier.
+// On estime la chance de réussir chaque fléchette d'un joueur de club (gros simple facile, triple et double difficiles, D20/D16/D8 les plus confortables)
+// et on garde le chemin dont le produit est le plus grand. Résultat : des gros simples pour se placer sur un bon double
+// plutôt qu'un triple suivi d'un 1. En sortie simple on termine quand même sur un double si c'est possible.
+const P_DOUBLE = { 20: 0.22, 16: 0.22, 8: 0.22, 10: 0.2, 12: 0.2, 4: 0.2, 18: 0.17, 14: 0.17, 6: 0.17, 2: 0.17, 24: 0.12 };
+function hitChance(d) {
+  if (d.seg === 25) return d.mult === 2 ? 0.1 : 0.3;
+  if (d.mult === 1) return [1, 5, 12, 9, 14].includes(d.seg) ? 0.6 : 0.68;
+  if (d.mult === 3) return d.seg === 20 ? 0.17 : d.seg === 19 ? 0.14 : d.seg === 18 ? 0.12 : 0.08;
+  return P_DOUBLE[d.seg] ?? 0.15;
+}
+const finishCache = {};
+function playableRoute(rem, out, darts) {
+  const key = `${rem}|${out}|${darts}`;
+  if (key in finishCache) return finishCache[key];
+  const fin = ALL.filter((d) => isOutDart(d, out));
+  let best = null; let bp = -1;
+  const take = (route) => {
+    const p = route.reduce((a, d) => a * hitChance(d), 1);
+    if (p > bp + 1e-12) { bp = p; best = route; }
+  };
+  for (const f of fin) {
+    const left = rem - dartScore(f);
+    if (left === 0) take([f]);
+    if (darts < 2 || left <= 0) continue;
+    for (const a of ALL) {
+      const l2 = left - dartScore(a);
+      if (l2 === 0) take([a, f]);
+      if (darts < 3 || l2 <= 0) continue;
+      for (const b of ALL) if (dartScore(b) === l2) take([a, b, f]);
+    }
+  }
+  finishCache[key] = best;
+  return best;
+}
 export function suggestFinish(rem, out = 'double', darts = 3) {
-  if (out === 'single') return suggestCheckout(rem, 'double', darts) || suggestCheckout(rem, 'single', darts);
-  return suggestCheckout(rem, out, darts);
+  if (out === 'single') return playableRoute(rem, 'double', darts) || playableRoute(rem, 'single', darts);
+  return playableRoute(rem, out, darts);
 }

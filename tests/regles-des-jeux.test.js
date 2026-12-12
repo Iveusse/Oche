@@ -27,6 +27,12 @@ describe('board', () => {
     expect(suggestFinish(40, 'single', 1).map(dartLabel)).toEqual(['D20']);
     expect(suggestFinish(60, 'single', 3).at(-1).mult).toBe(2);
     expect(suggestFinish(60, 'single', 1).map(dartLabel)).toEqual(['T20']); // une seule fléchette : pas de double à 60, repli sur le triple
+    // jouable : pas de triple suivi d'un 1 ; 61 en 3 fléchettes = gros simples pour se placer sur un bon double
+    const lab = (r) => r.map(dartLabel);
+    expect(lab(suggestFinish(61, 'double', 3))).not.toContain('T20');
+    expect(suggestFinish(170, 'double', 3).map(dartLabel)).toEqual(['T20', 'T20', 'Bull']); // le seul chemin
+    expect(suggestFinish(100, 'double', 2).map(dartLabel)).toEqual(['T20', 'D20']); // seul chemin en 2 fléchettes
+    expect(suggestFinish(169, 'double', 3)).toBeNull();
     expect(suggestFinish(19, 'single', 1).map(dartLabel)).toEqual(['19']);
     expect(suggestCheckout(100, 'double', 2).map(dartLabel)).toEqual(['T20', 'D20']);
   });
