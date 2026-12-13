@@ -1,3 +1,4 @@
+import { drinksOn, setDrinksOn } from '../lib/hidden.js';
 import React, { useState } from 'react';
 import { Sheet, Switch } from '../components/ui.jsx';
 import { voiceOn, setVoiceOn } from '../lib/voice.js';
@@ -46,12 +47,17 @@ export function SettingsSheet({ onClose, onProfile, demo, onDemo, players = [], 
   const [look, setLookState] = useState(getLook());
   const [voice, setVoice] = useState(voiceOn);
   const [trash, setTrash] = useState(trashOn);
+  const [taps, setTaps] = useState({ n: 0, t: 0 }); const [secret, setSecret] = useState(drinksOn());
+  const tapTitle = () => {
+    const now = Date.now(); const n = now - taps.t < 2500 ? taps.n + 1 : 1;
+    if (n >= 5) { const v = !drinksOn(); setDrinksOn(v); setSecret(v); setTaps({ n: 0, t: 0 }); } else setTaps({ n, t: now });
+  };
   const pick = (patch) => { const next = { ...look, ...patch }; setLookState(next); setLook(next); };
 
   return (
     <Sheet onClose={onClose} label="Réglages">
       <div className="between">
-        <span className="h2">Réglages</span>
+        <span className="h2" onClick={tapTitle} style={{ userSelect: 'none' }}>Réglages{secret ? ' 🍺' : ''}</span>
         <button style={{ color: 'var(--accent)', fontWeight: 700, minHeight: 44 }} onClick={onClose}>OK</button>
       </div>
 

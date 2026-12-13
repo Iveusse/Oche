@@ -1,3 +1,4 @@
+import { drinkStats } from '../engine/drinks.js';
 import { LevelCurve, GoalLine } from '../components/Plan.jsx';
 import { nextGoal } from '../engine/plan.js';
 import React, { useMemo, useState } from 'react';
@@ -764,6 +765,27 @@ function VolumeCard({ games, pid, mode }) {
 
 const MODE_TABS = [['level', 'Niveau'], ['x01', 'X01'], ['cricket', 'Cricket'], ['countup', 'Count Up'], ['shanghai', 'Shanghai'], ['atc', 'ATC'], ['baseball', 'Baseball'], ['killer', 'Killer'], ['train', 'Entraînement']];
 
+function DrinksCard({ games, pid }) {
+  const { rows, tracked } = useMemo(() => drinkStats(games, pid), [games, pid]);
+  if (!tracked) return null;
+  const best = (key) => { const v = rows.filter((r) => r[key] != null); return v.length > 1 ? v.reduce((a, b) => (b[key] > a[key] ? b : a)).k : null; };
+  const bx = best('x01'); const bc = best('countup'); const bm = best('mpr');
+  const cell = (v, d, hi) => <td className={hi ? 'gd-sum' : ''} style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: hi ? 800 : 500 }}>{v == null ? '-' : v.toFixed(d)}</td>;
+  return (
+    <Card title="🍺 Performance selon les verres" sub="Verres cumulés notés sur chaque leg, comparés à tes autres legs">
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr className="small muted"><th style={{ textAlign: 'left' }}>Verres</th><th style={{ textAlign: 'right' }}>Legs</th><th style={{ textAlign: 'right' }}>X01 moy.</th><th style={{ textAlign: 'right' }}>Count Up / volée</th><th style={{ textAlign: 'right' }}>Cricket MPR</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.k}><td>{r.label}</td><td style={{ textAlign: 'right' }}>{r.legs}</td>{cell(r.x01, 1, r.k === bx)}{cell(r.countup, 1, r.k === bc)}{cell(r.mpr, 2, r.k === bm)}</tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <div className="small muted">En gras : ta meilleure tranche. Peu de legs dans une tranche = chiffre à prendre avec des pincettes.</div>
+    </Card>
+  );
+}
+
 export function Analysis({ games, pid }) {
   const [period, setPeriod] = useState('90');
   const [mode, setMode] = useState('level');
@@ -779,5 +801,6 @@ export function Analysis({ games, pid }) {
     {prev && <div className="small muted" style={{ marginTop: -6 }}>Les flèches comparent avec les {PERIODS.find((p) => p[0] === period)[1]} d'avant.</div>}
     {mode !== 'level' && mode !== 'train' && <VolumeCard games={cur} pid={pid} mode={mode} />}
     <View games={cur} prevGames={prev} allGames={games} period={period} pid={pid} />
+    {mode === 'level' && <DrinksCard games={games} pid={pid} />}
   </>);
 }

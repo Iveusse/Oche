@@ -61,6 +61,19 @@ if (only === 'pad') {
   await page.getByRole('radio', { name: 'Boutons' }).click(); await page.getByRole('button', { name: /^Simple|^S$/ }).first().click().catch(()=>{}); await page.waitForTimeout(250); await page.screenshot({ path: `${OUT}/toast-${H}.png` });
   console.log('errors', errs); await browser.close(); process.exit(0);
 }
+if (only === 'drinks') {
+  await start('X01', ['Nico']);
+  await page.getByRole('button', { name: 'Options' }).click();
+  console.log('verres visibles sans activation :', await page.getByText('Verres bus').count());
+  await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Fermer' }).click().catch(() => {});
+  await page.evaluate(() => localStorage.setItem('oche.drinks', '1'));
+  await page.reload(); await page.waitForTimeout(1200); await page.screenshot({ path: `${OUT}/drinks-after-reload.png` });
+  await page.getByText('Reprendre').click(); await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Options' }).click();
+  await page.getByRole('button', { name: /Un verre de plus pour Nico/ }).click(); await page.getByRole('button', { name: /Un verre de plus pour Nico/ }).click();
+  await page.waitForTimeout(300); await page.screenshot({ path: `${OUT}/drinks-${H}.png` });
+  console.log('errors', errs); await browser.close(); process.exit(0);
+}
 if (only === 'x4') { await start('X01', ['Nico', 'Marie', 'Paul']); await page.getByRole('radio', { name: 'Boutons' }).click().catch(() => {}); for (let k = 0; k < 3; k++) { for (let j = 0; j < 3; j++) await b('Raté'); } await page.waitForTimeout(900); await page.screenshot({ path: `${OUT}/x4-${H}.png` }); console.log(await page.evaluate(() => { const bx = document.querySelector('.scores'); return JSON.stringify({ sl: bx.scrollLeft, sw: bx.scrollWidth, cw: bx.clientWidth }); })); await browser.close(); process.exit(0); }
 if (only === 'x') { await start('X01', ['Nico']); await b('Triple'); await b('T20'); await b('Triple'); await b('T20'); await b('Triple'); await b('T20'); await b('Triple'); await b('T20'); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/x01-${H}.png` }); console.log('errors', errs); await browser.close(); process.exit(0); }
 if (!only || only === 'sh') {

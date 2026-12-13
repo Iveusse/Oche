@@ -16,6 +16,7 @@ import { bestLegDarts, computeAchievements, newlyUnlocked, TIER } from '../engin
 import { Medal } from './Achievements.jsx';
 import { load, save } from '../lib/store.js';
 import { usePlayClock, useWakeLock } from '../lib/playclock.js';
+import { drinksOn, drinksOf, withDrink } from '../lib/hidden.js';
 import { liveChances, LIVE_MODES } from '../engine/livechance.js';
 import { shanghaiLive, x01Live, x01Profile } from '../engine/winprob.js';
 import { numberQuip, praiseTurn, roastTurn, roastLoss, resetRoast, trashOn, setTrashOn } from '../lib/roast.js';
@@ -716,6 +717,21 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
             <div className="grow"><div style={{ fontWeight: 700 }}>Annonces vocales</div><div className="small muted">Score du tour, reste et finish conseillé</div></div>
             <Switch on={voice} onChange={(v) => { setVoice(v); setVoiceOn(v); }} label="Annonces vocales" />
           </div>
+          {drinksOn() && !training && (
+            <div className="legs-score">
+              <div style={{ fontWeight: 700 }}>🍺 Verres bus</div>
+              {game.player_ids.map((id) => (
+                <div key={id} className="between">
+                  <div className="grow">{byId[id]?.name || ''}</div>
+                  <div className="row" style={{ gap: 10 }}>
+                    <button className="icon-btn" aria-label={`Un verre de moins pour ${byId[id]?.name || ''}`} onClick={() => onUpdate(withDrink(game, id, -1))}>−</button>
+                    <b style={{ minWidth: 22, textAlign: 'center', fontSize: 20 }}>{drinksOf(game)[id] || 0}</b>
+                    <button className="icon-btn" aria-label={`Un verre de plus pour ${byId[id]?.name || ''}`} onClick={() => onUpdate(withDrink(game, id, 1))}>+</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="between">
             <div className="grow"><div style={{ fontWeight: 700 }}>Mode vanne</div><div className="small muted">Piques sur les mauvais tours et les défaites (avec les annonces)</div></div>
             <Switch on={trash} onChange={(v) => { setTrash(v); setTrashOn(v); }} label="Mode vanne" />
@@ -1060,7 +1076,7 @@ function LegEnd({ game, byId, history, onUpdate, onEnd }) {
   const pickHow = (h) => { setHow(h); setOrder(orderFor(h)); };
 
   const next = () => {
-    const nl = { order, darts: [], validated: 0, continueForPlaces: null };
+    const nl = { order, darts: [], validated: 0, continueForPlaces: null, ...(leg.drinks ? { drinks: leg.drinks } : {}) };
     if (game.mode === 'killer') nl.killerNums = killerNumbers(order);
     if (game.mode === 'atc') nl.targets = game.settings.order === 'random' ? atcTargets(game.settings) : leg.targets;
     onUpdate({ ...game, data: { ...game.data, legs: [...legs, nl] } }, { newLeg: true });

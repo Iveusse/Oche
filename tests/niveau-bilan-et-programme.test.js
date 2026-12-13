@@ -254,3 +254,19 @@ describe('chances de victoire : tous les jeux', () => {
     expect(c2.a).toBeGreaterThan(0.6);
   });
 });
+
+describe('mode verres', () => {
+  it('regroupe les legs par verres cumulés et mesure la moyenne X01 de chaque tranche', async () => {
+    const { drinkStats } = await import('../src/engine/drinks.js');
+    const { withDrink, drinksOf } = await import('../src/lib/hidden.js');
+    const D = (seg, mult) => ({ seg, mult });
+    const mkLeg = (drinks, pts) => ({ order: ['a'], done: true, drinks, validated: 1, darts: [D(pts, 1), D(0, 0), D(0, 0)] });
+    const g = { id: 'g', mode: 'x01', settings: { start: 501, out: 'single' }, player_ids: ['a'], data: { legs: [mkLeg({ a: 0 }, 20), mkLeg({ a: 3 }, 5)] } };
+    const { rows, tracked } = drinkStats([g], 'a');
+    expect(tracked).toBe(2);
+    expect(rows.map((r) => r.k)).toEqual(['0', '3-4']);
+    expect(rows[0].x01).toBeGreaterThan(rows[1].x01);
+    const g2 = withDrink(g, 'a', 1); expect(drinksOf(g2).a).toBe(4);
+    expect(drinksOf(withDrink(g2, 'a', -9)).a).toBe(0);
+  });
+});

@@ -1,3 +1,4 @@
+import { drinksOn } from './lib/hidden.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { addPlayer, clearLegacyCode, dropTeam, fetchGames, fetchPlayers, flushPending, getCode, getTeamId, getTeams, joinTeam, legacyCode, patchTeam, rememberTeam, resetPlayer, saveGame, setTeamId } from './lib/api.js';
 import { adoptLegacy, forgetTeam, load, save, setScope, uuid, PLAYER_COLORS } from './lib/store.js';
@@ -14,7 +15,7 @@ import { progressiveTargets, checkoutProfile } from './engine/checkout.js';
 import { generateDemo } from './lib/demo.js';
 
 function newLeg(mode, settings, order) {
-  const leg = { order, darts: [], validated: 0, continueForPlaces: null };
+  const leg = { order, darts: [], validated: 0, continueForPlaces: null, ...(drinksOn() ? { drinks: {} } : {}) }; // mode caché : les parties lancées avec le compteur de verres actif comptent comme « 0 verre » tant qu'on n'en note pas
   if (mode === 'atc' || mode === 'train-atc') leg.targets = atcTargets(settings);
   if (mode === 'train-doubles') leg.targets = atcTargets({ order: 'asc', bull: true });
   if (mode === 'train-checkout') leg.targets = settings?.level ? progressiveTargets(settings.level, settings.focus || []) : checkoutTargets();
@@ -183,7 +184,8 @@ function TeamApp({ team, onTeams, onInvalid, onRenamed }) {
     const g = { ...g0, updated_at: new Date().toISOString() };
     setCur(g);
     const lp = prev?.data.legs; const lg = g.data.legs;
-    const validatedChanged = !lp || lp.length !== lg.length || (lp[lp.length - 1].validated || 0) !== (lg[lg.length - 1].validated || 0)
+    const drinksChanged = JSON.stringify(lp?.[lp.length - 1]?.drinks) !== JSON.stringify(lg[lg.length - 1]?.drinks);
+    const validatedChanged = drinksChanged || !lp || lp.length !== lg.length || (lp[lp.length - 1].validated || 0) !== (lg[lg.length - 1].validated || 0)
       || lp[lp.length - 1].continueForPlaces !== lg[lg.length - 1].continueForPlaces;
     if (validatedChanged) persist(g);
   };
