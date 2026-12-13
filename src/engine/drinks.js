@@ -2,12 +2,10 @@
 // puis on calcule la même mesure qu'ailleurs dans l'appli : moyenne 3 fléchettes en X01, points par volée au Count Up, MPR au Cricket.
 import { replayed } from './stats.js';
 
-export const DRINK_BUCKETS = [
-  { k: '0', label: 'Aucun verre', test: (n) => n === 0 },
-  { k: '1-2', label: '1 à 2 verres', test: (n) => n >= 1 && n <= 2 },
-  { k: '3-4', label: '3 à 4 verres', test: (n) => n >= 3 && n <= 4 },
-  { k: '5+', label: '5 verres et plus', test: (n) => n >= 5 },
-];
+// une tranche par verre jusqu'à 10, puis par paquets : on ne montre que celles où le joueur a des legs
+const exact = (n) => ({ k: String(n), label: n === 0 ? 'Aucun verre' : n === 1 ? '1 verre' : `${n} verres`, test: (x) => x === n });
+const range = (lo, hi) => ({ k: `${lo}-${hi}`, label: `${lo} à ${hi} verres`, test: (x) => x >= lo && x <= hi });
+export const DRINK_BUCKETS = [...Array.from({ length: 11 }, (_, n) => exact(n)), range(11, 12), range(13, 15), range(16, 20), { k: '21+', label: '21 verres et plus', test: (x) => x >= 21 }];
 
 export function drinkStats(games, pid) {
   const acc = DRINK_BUCKETS.map((b) => ({ ...b, legs: 0, xd: 0, xp: 0, ct: 0, cp: 0, mt: 0, mm: 0 }));

@@ -264,7 +264,7 @@ describe('mode verres', () => {
     const g = { id: 'g', mode: 'x01', settings: { start: 501, out: 'single' }, player_ids: ['a'], data: { legs: [mkLeg({ a: 0 }, 20), mkLeg({ a: 3 }, 5)] } };
     const { rows, tracked } = drinkStats([g], 'a');
     expect(tracked).toBe(2);
-    expect(rows.map((r) => r.k)).toEqual(['0', '3-4']);
+    expect(rows.map((r) => r.k)).toEqual(['0', '3']);
     expect(rows[0].x01).toBeGreaterThan(rows[1].x01);
     const g2 = withDrink(g, 'a', 1); expect(drinksOf(g2).a).toBe(4);
     expect(drinksOf(withDrink(g2, 'a', -9)).a).toBe(0);
