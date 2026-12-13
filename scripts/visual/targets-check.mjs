@@ -74,6 +74,16 @@ if (only === 'drinks') {
   await page.waitForTimeout(300); await page.screenshot({ path: `${OUT}/drinks-${H}.png` });
   console.log('errors', errs); await browser.close(); process.exit(0);
 }
+if (only === 'day') {
+  await start('X01', ['Nico']);
+  await page.getByRole('button', { name: 'Options' }).click(); await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Retour' }).click().catch(() => {});
+  await page.goto(BASE); await page.waitForTimeout(800);
+  await page.getByText('Stats', { exact: true }).click(); await page.waitForTimeout(400);
+  await page.getByText('Analyse', { exact: true }).click(); await page.waitForTimeout(300); await page.getByText('Journée', { exact: true }).first().click(); await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/day-${H}.png` });
+  console.log('errors', errs); await browser.close(); process.exit(0);
+}
 if (only === 'x4') { await start('X01', ['Nico', 'Marie', 'Paul']); await page.getByRole('radio', { name: 'Boutons' }).click().catch(() => {}); for (let k = 0; k < 3; k++) { for (let j = 0; j < 3; j++) await b('Raté'); } await page.waitForTimeout(900); await page.screenshot({ path: `${OUT}/x4-${H}.png` }); console.log(await page.evaluate(() => { const bx = document.querySelector('.scores'); return JSON.stringify({ sl: bx.scrollLeft, sw: bx.scrollWidth, cw: bx.clientWidth }); })); await browser.close(); process.exit(0); }
 if (only === 'x') { await start('X01', ['Nico']); await b('Triple'); await b('T20'); await b('Triple'); await b('T20'); await b('Triple'); await b('T20'); await b('Triple'); await b('T20'); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/x01-${H}.png` }); console.log('errors', errs); await browser.close(); process.exit(0); }
 if (!only || only === 'sh') {

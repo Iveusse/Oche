@@ -1,3 +1,4 @@
+import { dayReport } from '../engine/day.js';
 import { drinkStats } from '../engine/drinks.js';
 import { drinksOn } from '../lib/hidden.js';
 import { LevelCurve, GoalLine } from '../components/Plan.jsx';
@@ -764,7 +765,40 @@ function VolumeCard({ games, pid, mode }) {
   );
 }
 
-const MODE_TABS = [['level', 'Niveau'], ['x01', 'X01'], ['cricket', 'Cricket'], ['countup', 'Count Up'], ['shanghai', 'Shanghai'], ['atc', 'ATC'], ['baseball', 'Baseball'], ['killer', 'Killer'], ['train', 'Entraînement']];
+const MODE_TABS = [['day', 'Journée'], ['level', 'Niveau'], ['x01', 'X01'], ['cricket', 'Cricket'], ['countup', 'Count Up'], ['shanghai', 'Shanghai'], ['atc', 'ATC'], ['baseball', 'Baseball'], ['killer', 'Killer'], ['train', 'Entraînement']];
+
+function DayView({ games, pid }) {
+  const rep = useMemo(() => dayReport(games, pid), [games, pid]);
+  if (!rep.has) return <div className="panel" style={{ alignItems: 'center', textAlign: 'center', padding: 28 }}><div className="h3">Pas encore de partie aujourd'hui</div><div className="small muted">Joue une partie pour voir si c'est une bonne journée.</div></div>;
+  const v = rep.verdict;
+  const emoji = { great: '🔥', good: '👍', ok: '👌', meh: '😕', bad: '🥶', unknown: '🎯' }[v.k];
+  const sign = (d) => `${d >= 0 ? '+' : '-'}${Math.round(Math.abs(d) * 100)} %`;
+  return (<>
+    <Card title={`${emoji} ${v.title}`} sub={v.sub}>
+      <div className="small muted">{rep.games} partie{rep.games > 1 ? 's' : ''} · {rep.legs} leg{rep.legs > 1 ? 's' : ''}{rep.score != null ? ` · ${sign(rep.score)} par rapport à ton niveau habituel (90 jours)` : ''}</div>
+    </Card>
+    {rep.rows.length > 0 && (
+      <Card title="Aujourd'hui contre d'habitude" sub="Du plus fort au plus faible">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {rep.rows.map((r) => (
+            <div key={r.k} className="between" style={{ gap: 12 }}>
+              <div className="grow"><div style={{ fontWeight: 600 }}>{r.label}</div><div className="small muted">d'habitude {r.usual.toFixed(r.dec)}{r.unit}</div></div>
+              <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}><b style={{ fontSize: 20 }}>{r.today.toFixed(r.dec)}{r.unit}</b><div className="small" style={{ color: r.delta >= 0.005 ? 'var(--good, #6ee7b7)' : r.delta <= -0.005 ? 'var(--bad, #ff7a9c)' : 'var(--muted)' }}>{sign(r.delta)}</div></div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    )}
+    <Card title="Faits marquants">
+      <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {rep.high > 0 && <div>Meilleure volée X01 : <b>{rep.high}</b></div>}
+        {rep.c180 > 0 && <div>180 : <b>{rep.c180}</b></div>}
+        {rep.bestLegAvg != null && <div>Meilleure moyenne sur un leg : <b>{rep.bestLegAvg.toFixed(1)}</b></div>}
+        {rep.dt.n > 0 && <div>Legs gagnés en duel : <b>{rep.dt.w} sur {rep.dt.n}</b></div>}
+      </div>
+    </Card>
+  </>);
+}
 
 function DrinksCard({ games, pid }) {
   const { rows, tracked } = useMemo(() => drinkStats(games, pid), [games, pid]);
@@ -791,16 +825,16 @@ export function Analysis({ games, pid }) {
   const [period, setPeriod] = useState('90');
   const [mode, setMode] = useState('level');
   const { cur, prev } = useMemo(() => window(games, period), [games, period]);
-  const View = { level: LevelView, x01: X01View, cricket: CricketView, countup: CountUpView, shanghai: ShanghaiView, atc: AtcView, baseball: BaseballView, killer: KillerView, train: TrainView }[mode];
+  const View = { day: DayView, level: LevelView, x01: X01View, cricket: CricketView, countup: CountUpView, shanghai: ShanghaiView, atc: AtcView, baseball: BaseballView, killer: KillerView, train: TrainView }[mode];
   return (<>
-    <div className="chips-scroll">
+    {mode !== 'day' && <div className="chips-scroll">
       {PERIODS.map(([k, l]) => <button key={k} className={`chip-pill ${period === k ? 'on' : ''}`} onClick={() => setPeriod(k)} aria-pressed={period === k}>{l}</button>)}
-    </div>
+    </div>}
     <div className="chips-scroll">
       {MODE_TABS.map(([k, l]) => <button key={k} className={`chip-pill ${mode === k ? 'on' : ''}`} onClick={() => setMode(k)} aria-pressed={mode === k}>{l}</button>)}
     </div>
-    {prev && <div className="small muted" style={{ marginTop: -6 }}>Les flèches comparent avec les {PERIODS.find((p) => p[0] === period)[1]} d'avant.</div>}
-    {mode !== 'level' && mode !== 'train' && <VolumeCard games={cur} pid={pid} mode={mode} />}
+    {prev && mode !== 'day' && <div className="small muted" style={{ marginTop: -6 }}>Les flèches comparent avec les {PERIODS.find((p) => p[0] === period)[1]} d'avant.</div>}
+    {mode !== 'level' && mode !== 'train' && mode !== 'day' && <VolumeCard games={cur} pid={pid} mode={mode} />}
     <View games={cur} prevGames={prev} allGames={games} period={period} pid={pid} />
     {mode === 'level' && <DrinksCard games={games} pid={pid} />}
   </>);

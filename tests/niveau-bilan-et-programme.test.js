@@ -270,3 +270,19 @@ describe('mode verres', () => {
     expect(drinksOf(withDrink(g2, 'a', -9)).a).toBe(0);
   });
 });
+
+describe('bilan de la journée', () => {
+  it('compare aujourd\'hui à l\'habituel et rend un verdict', async () => {
+    const { dayReport } = await import('../src/engine/day.js');
+    const D = (seg, mult) => ({ seg, mult });
+    const leg = (pts) => ({ order: ['a'], done: true, validated: 20, darts: Array.from({ length: 30 }, () => D(pts, 1)) });
+    const mk = (id, daysAgo, pts) => ({ id, mode: 'x01', settings: { start: 501, out: 'single' }, player_ids: ['a'], status: 'finished', created_at: new Date(Date.now() - daysAgo * 86400000 - (daysAgo ? 0 : 0)).toISOString(), data: { legs: [leg(pts)] } });
+    const base = [5, 6, 7, 8].map((d, i) => mk(`b${i}`, d, 10));
+    const bien = dayReport([...base, mk('t', 0, 20)], 'a');
+    expect(bien.has).toBe(true);
+    expect(['great', 'good']).toContain(bien.verdict.k);
+    const mal = dayReport([...base, mk('t', 0, 4)], 'a');
+    expect(['bad', 'meh']).toContain(mal.verdict.k);
+    expect(dayReport(base, 'a').has).toBe(false); // rien aujourd'hui
+  });
+});
