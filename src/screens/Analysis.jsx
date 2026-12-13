@@ -1,4 +1,5 @@
 import { drinkStats } from '../engine/drinks.js';
+import { drinksOn } from '../lib/hidden.js';
 import { LevelCurve, GoalLine } from '../components/Plan.jsx';
 import { nextGoal } from '../engine/plan.js';
 import React, { useMemo, useState } from 'react';
@@ -767,7 +768,7 @@ const MODE_TABS = [['level', 'Niveau'], ['x01', 'X01'], ['cricket', 'Cricket'], 
 
 function DrinksCard({ games, pid }) {
   const { rows, tracked } = useMemo(() => drinkStats(games, pid), [games, pid]);
-  if (!tracked) return null;
+  if (!tracked || !drinksOn()) return null; // mode caché : les stats n'apparaissent que si le mode est activé
   const best = (key) => { const v = rows.filter((r) => r[key] != null); return v.length > 1 ? v.reduce((a, b) => (b[key] > a[key] ? b : a)).k : null; };
   const bx = best('x01'); const bc = best('countup'); const bm = best('mpr');
   const cell = (v, d, hi) => <td className={hi ? 'gd-sum' : ''} style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: hi ? 800 : 500 }}>{v == null ? '-' : v.toFixed(d)}</td>;
