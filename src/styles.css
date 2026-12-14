@@ -287,6 +287,20 @@ button, a, [role="button"] { touch-action: manipulation; }
   --text: #111827; --text-2: #364152; --muted: #5d6879; --accent: #2457d6; --accent-hover: #1c47b3; --on-accent: #ffffff;
   --accent-bg: #e2eaff; --sky: #0e7490; --good: #15803d; --bad: #c2410c; --b-miss: #dde3ec; --heat-blend: multiply; color-scheme: light;
 }
+/* Qlik : vert #009845 et gris #54565A de la charte officielle, le reste en est décliné */
+[data-theme="qlik"] {
+  --bg: #f3f5f4; --panel: #ffffff; --card: #ffffff; --card-2: #e6eae8; --line: #e0e5e2; --wire: #c2c9c5; --tab: #ffffff;
+  --text: #2b2c2f; --text-2: #54565a; --muted: #66696e; --accent: #009845; --accent-hover: #007a37; --on-accent: #ffffff;
+  --accent-bg: #e0f3e8; --sky: #0e7490; --good: #00753a; --bad: #c2410c; --b-miss: #e6eae8; --heat-blend: multiply; color-scheme: light;
+}
+[data-theme="qlik-sombre"] {
+  --bg: #17181a; --panel: #202124; --card: #27282c; --card-2: #35373c; --line: #303236; --wire: #54565a; --tab: #101113;
+  --text: #f2f4f3; --text-2: #c7c9cc; --muted: #9b9ea3; --accent: #009845; --accent-hover: #00b352; --on-accent: #ffffff;
+  --accent-bg: #10301f; --sky: #5fc8ff; --good: #6ee7b7; --bad: #ff9b8f; --b-miss: #1d1e21; --heat-blend: screen; color-scheme: dark;
+}
+/* logo Qlik (public/qlik-logo.png), visible seulement avec les thèmes Qlik. Couleurs d'origine, donc toujours posé sur fond blanc. */
+.qlik-logo { display: none; width: 124px; height: auto; margin: 8px 0 16px; padding: 12px 14px; background: #ffffff; border-radius: 12px; }
+[data-theme^="qlik"] .qlik-logo { display: block; }
 [data-theme] { background: var(--bg); color: var(--text); }
 
 /* ---------- Thèmes de la cible (data-board) ---------- */
@@ -301,6 +315,9 @@ button, a, [role="button"] { touch-action: manipulation; }
 }
 [data-board="daltonien"] {
   --b-dark: #0b0f16; --b-light: #eef2f8; --b-ring1: #f28e2b; --b-ring2: #3f6fb0; --b-bull-o: #3f6fb0; --b-bull-i: #f28e2b; --b-wire: #34435f;
+}
+[data-board="qlik"] {
+  --b-dark: #54565a; --b-light: #ffffff; --b-ring1: #009845; --b-ring2: #8fd1ac; --b-bull-o: #8fd1ac; --b-bull-i: #009845; --b-wire: #2b2c2f;
 }
 [data-board="mono"] {
   --b-dark: #1c2230; --b-light: #4a5468; --b-ring1: var(--accent); --b-ring2: #9aa6ba; --b-bull-o: #9aa6ba; --b-bull-i: var(--accent); --b-wire: #0b0f16;

@@ -6,6 +6,8 @@ export const THEMES = [
   ['ocean', 'Océan'],
   ['violet', 'Violet'],
   ['clair', 'Clair'],
+  ['qlik', 'Qlik'],
+  ['qlik-sombre', 'Qlik sombre'],
 ];
 
 export const BOARDS = [
@@ -14,6 +16,7 @@ export const BOARDS = [
   ['electro', 'Électronique'],
   ['daltonien', 'Daltonien'],
   ['mono', 'Mono'],
+  ['qlik', 'Qlik'],
 ];
 
 export function getLook() {

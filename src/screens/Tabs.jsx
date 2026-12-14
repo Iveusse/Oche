@@ -74,6 +74,7 @@ export function Home({ me, players, games, lives = [], team, onTeams, onNew, onR
   return (
     <div className="screen with-tabs">
       {settings && <SettingsSheet onClose={() => setSettings(false)} onProfile={onProfile} demo={demo} onDemo={onDemo} players={players} onResetPlayer={onResetPlayer} />}
+      <img className="qlik-logo" src="/qlik-logo.png" alt="Qlik" onError={(e) => e.currentTarget.remove()} />
       <div className="between">
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="h1" style={{ fontSize: 32 }}>Oche</div>
