@@ -8,6 +8,8 @@ export const THEMES = [
   ['clair', 'Clair'],
   ['qlik', 'Qlik'],
   ['qlik-sombre', 'Qlik sombre'],
+  ['noel', 'Noël'],
+  ['noel-sombre', 'Noël sombre'],
 ];
 
 export const BOARDS = [
@@ -17,11 +19,13 @@ export const BOARDS = [
   ['daltonien', 'Daltonien'],
   ['mono', 'Mono'],
   ['qlik', 'Qlik'],
+  ['noel', 'Noël'],
 ];
 
 // Thèmes Qlik réservés pour l'instant à l'équipe SYLLAM
 const QLIK_TEAM = '4c17ac78-fff0-4f3e-8cf5-b6025e7e3d04';
-export const allowedLooks = (list) => (load('team', null) === QLIK_TEAM ? list : list.filter(([k]) => !k.startsWith('qlik')));
+export const isQlikTeam = () => load('team', null) === QLIK_TEAM;
+export const allowedLooks = (list) => (isQlikTeam() ? list : list.filter(([k]) => !k.startsWith('qlik')));
 
 export function getLook() {
   return { theme: load('theme', 'neon'), board: load('board', 'classique') };

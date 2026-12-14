@@ -301,6 +301,29 @@ button, a, [role="button"] { touch-action: manipulation; }
 /* logo Qlik (public/qlik-logo.png), visible seulement avec les thèmes Qlik. Couleurs d'origine, donc toujours posé sur fond blanc. */
 .qlik-logo { display: none; width: 124px; height: auto; margin: 8px 0 16px; padding: 12px 14px; background: #ffffff; border-radius: 12px; }
 [data-theme^="qlik"] .qlik-logo { display: block; }
+[data-theme="noel"] {
+  --bg: #eef3f9; --panel: #ffffff; --card: #ffffff; --card-2: #e3eaf3; --line: #dde5ef; --wire: #bcc9da; --tab: #ffffff;
+  --text: #14261d; --text-2: #34483d; --muted: #5a6b72; --accent: #b81f2d; --accent-hover: #981724; --on-accent: #ffffff;
+  --accent-bg: #fbe4e6; --sky: #0e6f8c; --good: #1d7a45; --bad: #c2410c; --b-miss: #dfe7f1; --heat-blend: multiply; --snow: #8fb0d6; color-scheme: light;
+}
+[data-theme="noel-sombre"] {
+  --bg: #0b1626; --panel: #122138; --card: #172942; --card-2: #233956; --line: #1f334f; --wire: #35507a; --tab: #07101d;
+  --text: #f4f8ff; --text-2: #c3d1e6; --muted: #91a4c2; --accent: #e5404c; --accent-hover: #f0626c; --on-accent: #ffffff;
+  --accent-bg: #3a1a28; --sky: #8fd3ff; --good: #7ee0a6; --bad: #ffa08f; --b-miss: #0f1c30; --heat-blend: screen; --snow: #ffffff; color-scheme: dark;
+}
+/* ---------- Décor de Noël (guirlande + neige), sans jamais bloquer les taps ---------- */
+.noel-decor { display: none; position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
+html[data-theme^="noel"] .noel-decor { display: block; }
+.noel-decor .garland { position: absolute; top: var(--safe-top); left: 0; right: 0; margin: 0 auto; width: 100%; max-width: 520px; height: auto; }
+.noel-decor .light { animation: noelBlink 1.8s ease-in-out infinite; }
+.noel-decor .flake { position: absolute; top: -10px; border-radius: 50%; background: var(--snow); animation: noelSnow linear infinite; }
+@keyframes noelSnow { to { transform: translate(var(--drift), calc(100dvh + 20px)); } }
+@keyframes noelBlink { 50% { opacity: 0.25; } }
+html[data-theme^="noel"] .screen { padding-top: calc(48px + var(--safe-top)); }
+/* pendant une partie : guirlande sans les boules, pour ne rien cacher */
+html.playing[data-theme^="noel"] .bauble { display: none; }
+html[data-theme^="noel"] .play { padding-top: calc(22px + var(--safe-top)); }
+@media (prefers-reduced-motion: reduce) { .noel-decor .flake { display: none; } .noel-decor .light { animation: none; } }
 [data-theme] { background: var(--bg); color: var(--text); }
 
 /* ---------- Thèmes de la cible (data-board) ---------- */
@@ -318,6 +341,9 @@ button, a, [role="button"] { touch-action: manipulation; }
 }
 [data-board="qlik"] {
   --b-dark: #54565a; --b-light: #ffffff; --b-ring1: #009845; --b-ring2: #8fd1ac; --b-bull-o: #8fd1ac; --b-bull-i: #009845; --b-wire: #2b2c2f;
+}
+[data-board="noel"] {
+  --b-dark: #14472f; --b-light: #f6efdc; --b-ring1: #c8202f; --b-ring2: #d9a521; --b-bull-o: #d9a521; --b-bull-i: #c8202f; --b-wire: #0c2a1c;
 }
 [data-board="mono"] {
   --b-dark: #1c2230; --b-light: #4a5468; --b-ring1: var(--accent); --b-ring2: #9aa6ba; --b-bull-o: #9aa6ba; --b-bull-i: var(--accent); --b-wire: #0b0f16;

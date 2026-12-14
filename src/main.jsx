@@ -1,12 +1,15 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import { NoelDecor } from './components/NoelDecor.jsx';
 import './styles.css';
 import { applyLook, getLook } from './lib/theme.js';
+import { initSeen } from './lib/changelog.js';
 
 applyLook(getLook());
+initSeen();
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(<><App /><NoelDecor /></>);
 
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

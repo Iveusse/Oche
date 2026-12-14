@@ -1,0 +1,26 @@
+import { load, save } from './store.js';
+
+// Nouveautés affichées à l'ouverture. À CHAQUE mise en ligne visible : ajouter une entrée EN HAUT, avec un id + 1.
+// teamOnly: 'qlik' = visible seulement par l'équipe qui a les thèmes Qlik.
+export const CHANGELOG = [
+  { id: 2, date: '14 décembre', title: "C'est Noël sur Oche 🎄", items: [
+    'Deux thèmes : Noël et Noël sombre, avec guirlande, boules et neige qui tombe',
+    'Une cible de Noël assortie',
+    'Ce petit encart, qui te résume les nouveautés depuis ta dernière visite',
+  ], looks: [['Noël clair', { theme: 'noel', board: 'noel' }], ['Noël sombre', { theme: 'noel-sombre', board: 'noel' }]] },
+  { id: 1, date: '14 décembre', title: 'Thèmes Qlik', teamOnly: 'qlik', items: [
+    'Deux thèmes Qlik, clair et sombre, et une cible assortie (Réglages)',
+  ] },
+];
+
+const LATEST = CHANGELOG[0].id;
+
+// Au démarrage : un tout nouveau joueur n'a rien « manqué »
+export function initSeen() {
+  if (load('seenNews', null) === null && !load('team', null) && !load('code', null)) save('seenNews', LATEST);
+}
+
+// Tout ce qui est paru depuis la dernière fois, le plus récent d'abord
+export const unseenNews = (isQlikTeam) => CHANGELOG.filter((e) => e.id > load('seenNews', 0) && (e.teamOnly !== 'qlik' || isQlikTeam));
+
+export const markNewsSeen = () => save('seenNews', LATEST);

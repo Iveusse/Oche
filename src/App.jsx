@@ -6,6 +6,7 @@ import { atcTargets, checkoutTargets, isTraining, killerNumbers } from './engine
 import { lastPlayed, setResets } from './engine/stats.js';
 import { runLeg } from './engine/runner.js';
 import { TabBar } from './components/ui.jsx';
+import { WhatsNew } from './components/WhatsNew.jsx';
 import { ProfileScreen } from './screens/Setup.jsx';
 import { TeamSheet, Welcome } from './screens/Teams.jsx';
 import { NewGame } from './screens/NewGame.jsx';
@@ -335,6 +336,7 @@ function TeamApp({ team, onTeams, onInvalid, onRenamed }) {
       {tab === 'stats' && <Stats key={`st${statsKey}`} hidden={hidden} me={me} players={statPlayers} games={statGames} />}
       {tab === 'ranking' && <Ranking key={`rk${statsKey}`} hidden={hidden} me={me} players={statPlayers} games={statGames} />}
       <TabBar tab={tab} onTab={(t) => { setTab(t); window.scrollTo(0, 0); if (t !== 'home') refresh(); }} />
+      {tab === 'home' && <WhatsNew />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
   );
