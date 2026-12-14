@@ -13,6 +13,7 @@ import { Play } from './screens/Play.jsx';
 import { Home, Ranking, Stats, Training, trainingRecords } from './screens/Tabs.jsx';
 import { progressiveTargets, checkoutProfile } from './engine/checkout.js';
 import { generateDemo } from './lib/demo.js';
+import { applyLook, getLook } from './lib/theme.js';
 
 function newLeg(mode, settings, order) {
   const leg = { order, darts: [], validated: 0, continueForPlaces: null, ...(drinksOn() ? { drinks: {} } : {}) }; // mode caché : les parties lancées avec le compteur de verres actif comptent comme « 0 verre » tant qu'on n'en note pas
@@ -38,6 +39,9 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState(false);
+
+  // certains thèmes dépendent de l'équipe
+  useEffect(() => { applyLook(getLook()); }, [teamId]);
 
   // ancienne version (un seul code de groupe) : on retrouve l'équipe et on y range les données du téléphone
   useEffect(() => {

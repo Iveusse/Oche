@@ -4,7 +4,7 @@ import { Sheet, Switch } from '../components/ui.jsx';
 import { voiceOn, setVoiceOn } from '../lib/voice.js';
 import { trashOn, setTrashOn } from '../lib/roast.js';
 import { BoardShapes } from '../components/Dartboard.jsx';
-import { BOARDS, THEMES, getLook, setLook } from '../lib/theme.js';
+import { BOARDS, THEMES, allowedLooks, getLook, setLook } from '../lib/theme.js';
 
 function ResetZone({ players, onReset }) {
   const [open, setOpen] = useState(false);
@@ -64,7 +64,7 @@ export function SettingsSheet({ onClose, onProfile, demo, onDemo, players = [], 
       <div className="col">
         <span className="label">Thème de l'appli</span>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
-          {THEMES.map(([k, name]) => (
+          {allowedLooks(THEMES).map(([k, name]) => (
             <button key={k} onClick={() => pick({ theme: k })} aria-pressed={look.theme === k}
               className={`theme-swatch ${look.theme === k ? 'on' : ''}`} style={{ background: 'var(--card)' }}>
               <div data-theme={k} style={{ width: '100%', borderRadius: 10, padding: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -84,7 +84,7 @@ export function SettingsSheet({ onClose, onProfile, demo, onDemo, players = [], 
       <div className="col">
         <span className="label">Couleurs de la cible</span>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
-          {BOARDS.map(([k, name]) => (
+          {allowedLooks(BOARDS).map(([k, name]) => (
             <button key={k} onClick={() => pick({ board: k })} aria-pressed={look.board === k}
               className={`theme-swatch ${look.board === k ? 'on' : ''}`} style={{ background: 'var(--card)' }}>
               <div data-board={k} style={{ width: 76, height: 76, background: 'transparent' }}>

@@ -19,14 +19,19 @@ export const BOARDS = [
   ['qlik', 'Qlik'],
 ];
 
+// Thèmes Qlik réservés pour l'instant à l'équipe SYLLAM
+const QLIK_TEAM = '4c17ac78-fff0-4f3e-8cf5-b6025e7e3d04';
+export const allowedLooks = (list) => (load('team', null) === QLIK_TEAM ? list : list.filter(([k]) => !k.startsWith('qlik')));
+
 export function getLook() {
   return { theme: load('theme', 'neon'), board: load('board', 'classique') };
 }
 
 export function applyLook({ theme, board }) {
   const el = document.documentElement;
-  el.dataset.theme = theme;
-  el.dataset.board = board;
+  // le choix reste enregistré : une autre équipe sur le même téléphone voit juste le thème par défaut
+  el.dataset.theme = allowedLooks(THEMES).some(([k]) => k === theme) ? theme : 'neon';
+  el.dataset.board = allowedLooks(BOARDS).some(([k]) => k === board) ? board : 'classique';
   const bg = getComputedStyle(el).getPropertyValue('--bg').trim();
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta && bg) meta.setAttribute('content', bg);
