@@ -1,4 +1,5 @@
 import { CO_LEVELS, rateOf, nextLevel } from '../engine/checkout.js';
+import { setMicBusy } from '../lib/noelMusic.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { runLeg, legsWon } from '../engine/runner.js';
 import { MODE_LABEL, CRICKET_NUMS, isTraining, shanghaiNumbers, atcTargets, startOf, hasHandicap, BASEBALL_INNINGS, countUpRounds, killerNumbers, killerTargets } from '../engine/modes.js';
@@ -320,6 +321,8 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   const [voice, setVoice] = useState(voiceOn);
   const [trash, setTrash] = useState(trashOn);
   const [listening, setListening] = useState(false);
+  // la musique de Noël se tait pendant la saisie à la voix
+  useEffect(() => { setMicBusy(listening); return () => setMicBusy(false); }, [listening]);
   const [heard, setHeard] = useState('');
   const stopRef = useRef(null);
   const voiceRef = useRef(() => {});

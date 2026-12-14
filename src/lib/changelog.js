@@ -3,6 +3,10 @@ import { load, save } from './store.js';
 // Nouveautés affichées à l'ouverture. À CHAQUE mise en ligne visible : ajouter une entrée EN HAUT, avec un id + 1.
 // teamOnly: 'qlik' = visible seulement par l'équipe qui a les thèmes Qlik.
 export const CHANGELOG = [
+  { id: 3, date: '14 décembre', title: 'Un peu de musique 🔔', items: [
+    'Les thèmes de Noël ont leur petite musique, qui démarre au premier tap',
+    'Pour la couper : le bouton ♪ en haut de l\'écran (ton choix est gardé)',
+  ] },
   { id: 2, date: '14 décembre', title: "C'est Noël sur Oche 🎄", items: [
     'Deux thèmes : Noël et Noël sombre, avec guirlande, boules et neige qui tombe',
     'Une cible de Noël assortie',

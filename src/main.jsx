@@ -5,9 +5,11 @@ import { NoelDecor } from './components/NoelDecor.jsx';
 import './styles.css';
 import { applyLook, getLook } from './lib/theme.js';
 import { initSeen } from './lib/changelog.js';
+import { initNoelMusic } from './lib/noelMusic.js';
 
 applyLook(getLook());
 initSeen();
+initNoelMusic();
 
 createRoot(document.getElementById('root')).render(<><App /><NoelDecor /></>);
 

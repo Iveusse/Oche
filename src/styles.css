@@ -319,6 +319,11 @@ html[data-theme^="noel"] .noel-decor { display: block; }
 .noel-decor .flake { position: absolute; top: -10px; border-radius: 50%; background: var(--snow); animation: noelSnow linear infinite; }
 @keyframes noelSnow { to { transform: translate(var(--drift), calc(100dvh + 20px)); } }
 @keyframes noelBlink { 50% { opacity: 0.25; } }
+/* bouton pour couper la musique, barré quand elle est coupée */
+.noel-music { display: none; position: fixed; z-index: 16; right: 8px; top: calc(4px + var(--safe-top)); width: 36px; height: 36px; border-radius: 50%; background: var(--card); border: 1px solid var(--wire); color: var(--text); font-size: 18px; }
+.noel-music.off { color: var(--muted); background: linear-gradient(135deg, transparent 46%, var(--muted) 46% 54%, transparent 54%), var(--card); }
+html[data-theme^="noel"] .noel-music { display: block; }
+html.playing[data-theme^="noel"] .noel-music { right: 62px; top: calc(26px + var(--safe-top)); }
 html[data-theme^="noel"] .screen { padding-top: calc(48px + var(--safe-top)); }
 /* pendant une partie : guirlande sans les boules, pour ne rien cacher */
 html.playing[data-theme^="noel"] .bauble { display: none; }

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { musicOn, onMusicChange, setMusicOn } from '../lib/noelMusic.js';
 
 // Décor des thèmes de Noël : guirlande en haut et neige. Toujours monté, affiché seulement par le CSS.
 const SWAGS = [0, 130, 260, 390];
@@ -11,8 +12,17 @@ const FLAKES = Array.from({ length: 36 }, (_, i) => {
   return { left: `${(r(37) * 100).toFixed(1)}%`, size: 3 + Math.round(r(53) * 4), fall: 8 + r(71) * 9, delay: -r(89) * 17, drift: Math.round((r(29) - 0.5) * 60), opacity: 0.45 + r(43) * 0.45 };
 });
 
-export function NoelDecor() {
+function MusicButton() {
+  const [on, setOn] = useState(musicOn);
+  useEffect(() => onMusicChange(setOn), []);
   return (
+    <button type="button" className={`noel-music ${on ? '' : 'off'}`} aria-pressed={on} aria-label={on ? 'Couper la musique de Noël' : 'Remettre la musique de Noël'} onClick={() => setMusicOn(!on)}>♪</button>
+  );
+}
+
+export function NoelDecor() {
+  return (<>
+    <MusicButton />
     <div className="noel-decor" aria-hidden="true">
       <svg className="garland" viewBox="0 0 520 48" preserveAspectRatio="xMidYMin meet">
         {SWAGS.map((x, i) => (
@@ -33,5 +43,5 @@ export function NoelDecor() {
         <span key={i} className="flake" style={{ left: f.left, width: f.size, height: f.size, opacity: f.opacity, animationDuration: `${f.fall}s`, animationDelay: `${f.delay}s`, '--drift': `${f.drift}px` }} />
       ))}
     </div>
-  );
+  </>);
 }
