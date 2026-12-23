@@ -2,6 +2,7 @@
 import { calibrate, project, unproject } from './engine.js';
 import { MARKS, R, polar, same, label } from './board.js';
 import { findBoard } from './finder.js';
+import { compare, score } from './compare.js';
 import * as db from './store.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -9,7 +10,7 @@ const canvas = () => { const c = document.createElement('canvas'); return [c, c.
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(`oche.cam.${k}`)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(`oche.cam.${k}`, JSON.stringify(v)); } catch { /* tant pis */ } } };
 
 export function createSession(video, { onState, onImage }) {
-  const G = { phase: 'off', status: '', info: null, turn: null, n: 0, visits: 0, visit: false, ratios: ls.get('ratios', []), log: [], closed: false, high: ls.get('high', true) };
+  const G = { phase: 'off', status: '', info: null, turn: null, n: 0, visits: 0, visit: false, pending: null, tally: ls.get('tally', { n: 0, ok: 0 }), ratios: ls.get('ratios', []), log: [], closed: false, high: ls.get('high', true) };
   const [work, wg] = canvas(); const [tiny, tg] = canvas(); const [fc, fg] = canvas(); const [out, og] = canvas();
   let stream = null; let lock = null; let run = 0; let reopening = false;
   // ---------- calcul dans un worker ----------
@@ -19,7 +20,7 @@ export function createSession(video, { onState, onImage }) {
   const ask = (op, o = {}, tr = []) => new Promise((ok, ko) => { const n = ++wn; wait.set(n, { ok, ko }); wk.postMessage({ n, op, ...o }, tr); });
 
   const note = (m) => { G.log = [...G.log, { t: Date.now(), m }].slice(-60); };
-  const pub = () => { const t = G.turn; onState({ phase: G.phase, status: G.status, info: G.info, visits: G.visits, turn: t && { id: t.id, cleared: t.cleared, darts: t.darts.map((d) => ({ id: d.id, seg: d.hit.seg, mult: d.hit.mult, x: +(d.xy[0] / 170).toFixed(4), y: +(d.xy[1] / 170).toFixed(4), sure: !d.guessed && d.sure >= 0.35, near: d.near })) } }); };
+  const pub = () => { const t = G.turn; onState({ phase: G.phase, status: G.status, info: G.info, visits: G.visits, tally: G.tally, turn: t && { id: t.id, cmp: t.cmp || null, cleared: t.cleared, darts: t.darts.map((d) => ({ id: d.id, seg: d.hit.seg, mult: d.hit.mult, x: +(d.xy[0] / 170).toFixed(4), y: +(d.xy[1] / 170).toFixed(4), sure: !d.guessed && d.sure >= 0.35, near: d.near })) } }); };
   const say = (t) => { if (t !== G.status) { note(t); G.status = t; pub(); } };
   const phase = (p, info = null) => { G.phase = p; G.info = info; pub(); };
 
@@ -125,33 +126,55 @@ export function createSession(video, { onState, onImage }) {
     const cur = await take(); if (me !== run) return; if (moved(G.prev, small()) > 0.004) { G.dirty = true; G.calm = 0; return; } if (!cur.ok) { await lostBoard(me, cur); return; }
     const on = inPlay(); let area = 0;
     if (on.length) {
-      const e = await ask('detect', { a: G.empty, b: cur.id }); if (me !== run) return; area = e.area; if (e.area < 160) { cleared(cur.id); return; }
-      if (e.area < (G.areaE || 0) - 70) { G.state = 'retrait'; found(); say('Fléchettes en cours de retrait'); return; } if (G.state === 'retrait') { if (e.kind === 'big') return; G.state = 'jeu'; }
+      const e = await ask('detect', { a: G.empty, b: cur.id }); if (me !== run) return; area = e.area; const peak = Math.max(G.areaE || 0, 1);
+      // retirées ? La cible n'est jamais tout à fait comme avant (trous, cible qui a tourné, lumière) : on regarde surtout ce qui a disparu
+      const typed = G.turn.hits && G.visit && (e.kind === 'none' || area < peak * 0.7); // la volée est saisie et quelqu'un est passé devant la cible
+      if (e.kind === 'big') G.outAt = 0; else if (typed || area < 160 || (e.kind !== 'dart' && area < peak * 0.4)) { note(`cible vidée (${Math.round(area)} / ${Math.round(peak)} mm²)`); cleared(cur.id); return; }
+      if (area < peak - Math.max(70, peak * 0.12)) { if (G.state !== 'retrait') { G.state = 'retrait'; G.outAt = Date.now(); note(`retrait (${Math.round(area)} / ${Math.round(peak)} mm²)`); } found(); say('Fléchettes en cours de retrait'); setTimeout(() => { G.dirty = true; }, 1500); return; } if (G.state === 'retrait') { if (e.kind === 'big') return; G.state = 'jeu'; }
     }
-    const opt = { a: G.ref, tipRatio: ratio(), useOcc: true }; let r = await ask('detect', { ...opt, b: cur.id }); if (me !== run) return; if (r.kind === 'big') { await lostBoard(me, cur, true); return; } found();
+    const opt = { a: G.ref, tipRatio: ratio(), max: Math.max(1, 3 - on.length) }; let r = await ask('darts', { ...opt, b: cur.id }); if (me !== run) return; if (r.kind === 'big') { await lostBoard(me, cur, true); return; } found();
     if (r.kind === 'none') { if (r.area > 60 && !r.odd) await odd('changement sans fléchette lue', { area: r.area }); if (!on.length && G.visit) { G.visit = false; G.visits++; note('passage devant la cible, rien lu'); pub(); } if (r.odd) { await odd('forme bizarre', { area: r.area }); note(`ignoré, pas une fléchette (${Math.round(r.area)} mm²)`); } G.ref = cur.id; if (!on.length) G.empty = cur.id; if (on.length < 3) say('Prêt'); tidy(); return; }
     if (on.length >= 3) return; let after = cur.id;
     if (!r.hit.mult || r.guessed || r.len3 > 220 || r.dev > 0.6) {
-      await sleep(250); const c2 = await take(); if (me !== run) return; const r2 = c2.ok ? await ask('detect', { ...opt, b: c2.id }) : { kind: 'none' }; if (me !== run) return;
+      await sleep(250); const c2 = await take(); if (me !== run) return; const r2 = c2.ok ? await ask('darts', { ...opt, b: c2.id }) : { kind: 'none' }; if (me !== run) return;
       if (r2.kind !== 'dart' || Math.hypot(r2.x - r.x, r2.y - r.y) > 10) { note(`non confirmée : ${label(r.hit)}`); await odd('non confirmée', { hit: r.hit, tip: r.tip }); G.dirty = true; G.calm = 0; if ((G.doubt = (G.doubt || 0) + 1) > 3) { G.doubt = 0; if (c2.ok) G.ref = c2.id; } return; } r = r2; after = c2.id;
     }
-    G.doubt = 0; await ask('commit'); const before = G.ref; G.ref = after; G.areaE = area || r.area; if (r.ratio && r.sure > 0.35) { G.ratios = [...G.ratios, r.ratio].slice(-40); ls.set('ratios', G.ratios); }
-    if (!G.turn || G.turn.cleared) { G.turn = { id: `${Date.now().toString(36)}`, darts: [], ghosts: [], cleared: false }; G.n = 0; }
-    G.visit = false; G.turn.darts.push({ id: `${G.turn.id}.${++G.n}`, hit: r.hit, got: r.hit, tip: r.tip, xy: [r.x, r.y], sure: r.sure, guessed: r.guessed, near: r.near.slice(0, 4), before, after, ratio: ratio() }); note(`lue ${label(r.hit)}`);
+    G.doubt = 0; await ask('commit'); const before = G.ref; G.ref = after; G.areaE = Math.max(area || r.area, on.length ? G.areaE || 0 : 0); if (r.ratio && r.sure > 0.35) { G.ratios = [...G.ratios, r.ratio].slice(-40); ls.set('ratios', G.ratios); }
+    if (!G.turn || G.turn.cleared) { G.turn = { id: `${Date.now().toString(36)}`, darts: [], ghosts: [], cleared: false }; G.n = 0; if (G.pending) { clearTimeout(G.pending.h); G.turn.hits = G.pending.hits; G.pending = null; } }
+    G.visit = false; for (const q of [r, ...(r.more || [])]) { G.turn.darts.push({ id: `${G.turn.id}.${++G.n}`, hit: q.hit, got: q.hit, tip: q.tip, xy: [q.x, q.y], sure: q.sure, guessed: q.guessed, near: q.near.slice(0, 4), before, after, ratio: ratio() }); note(`lue ${label(q.hit)}${r.more?.length ? ' (plusieurs d\'un coup)' : ''}`); }
+    settle(G.turn);
     G.status = 'Prêt'; pub(); boardImage(); tidy();
   }
   function cleared(id) {
-    found(); G.visit = false; const t = G.turn; G.empty = G.ref = id; ask('clear'); G.areaE = 0; G.state = 'jeu'; if (t && !t.cleared) { t.cleared = true; record(t); } G.status = 'Prêt'; pub(); boardImage(); tidy();
+    found(); G.visit = false; const t = G.turn; G.empty = G.ref = id; ask('clear'); G.areaE = 0; G.state = 'jeu'; if (t && !t.cleared) { t.cleared = true; settle(t); } G.status = 'Prêt'; pub(); boardImage(); tidy();
+  }
+  // demandé depuis l'autre téléphone : les fléchettes sont retirées, on repart de ce qu'on voit
+  async function next() {
+    if (G.phase !== 'play') return; const me = run; note('volée suivante demandée'); for (let i = 0; i < 6; i++) { const c = await take(); if (me !== run) return; if (c.ok) { if (G.turn && G.turn.cleared) { G.empty = G.ref = c.id; ask('clear'); G.state = 'jeu'; found(); say('Prêt'); boardImage(); } else cleared(c.id); G.prev = null; G.dirty = false; return; } await sleep(300); }
+    if (G.turn && !G.turn.cleared) { G.turn.cleared = true; record(G.turn); } search();
   }
   async function lostBoard(me, cur, seen) {
     if (!G.lost) { G.lost = Date.now(); G.tries = 0; note(`cible perdue (${Math.round(cur.move)} px, ${Math.round(cur.good * 100)} %)`); await odd(seen ? 'image très différente' : 'cible perdue', { move: cur.move, good: cur.good }); return; }
     G.lost = Date.now(); G.tries++; const on = inPlay().length;
-    if (seen) { if (!on && G.tries >= 2) { G.empty = G.ref = cur.id; ask('clear'); found(); say('Prêt'); } else if (G.tries >= 2) say('L\'image a beaucoup changé'); return; }
-    if (on) { say('Je ne reconnais plus la cible : retire les fléchettes'); if (G.tries > 6) { G.turn.cleared = true; record(G.turn); pub(); } return; }
+    if (seen) { if (!on && G.tries >= 2) { G.empty = G.ref = cur.id; ask('clear'); found(); say('Prêt'); } else if (G.tries >= 2) say('L\'image a beaucoup changé : retire les fléchettes, puis touche Volée suivante'); return; }
+    if (on) { say('Je ne reconnais plus la cible : retire les fléchettes, puis touche Volée suivante'); if (G.tries > 6) { G.turn.cleared = true; record(G.turn); pub(); } return; }
     if (G.tries < 2) { say('Je cherche la cible…'); return; }
     const s = freeze(); const t = seek(s, s.width, s.height); if (me !== run) return; if (!t) { say('Je ne vois plus la cible en entier'); return; }
     const old = MARKS.map((m) => project(G.cal, ...m.at)).map(([x, y]) => [x / G.crop.k + G.crop.x, y / G.crop.k + G.crop.y]); const best = [...t].sort((a, b) => gapOf(a.marks, old) - gapOf(b.marks, old))[0]; const f = fit(s, best.marks); if (!f || f.rms > 0.9) { say('Je ne vois plus bien la cible'); return; }
     G.fit = f; G.found = best; G.vw = s.width; note('téléphone déplacé, recalé'); play();
+  }
+
+  // ---------- la volée saisie à la main sur l'autre téléphone sert de corrigé ----------
+  const tallyUp = (cmp, k) => { const c = score(cmp); G.tally = { n: G.tally.n + k * c.n, ok: G.tally.ok + k * c.ok }; ls.set('tally', G.tally); };
+  function settle(t) {
+    if (t.hits) { t.cmp = compare([...t.darts, ...t.ghosts].map((d) => ({ id: d.id, got: d.got, near: d.near })), t.hits); if (t.cleared) { if (t.counted) tallyUp(t.counted, -1); t.counted = t.cmp; tallyUp(t.cmp, 1); note(`corrigé : ${t.cmp.map((c) => `${c.got ? label(c.got) : 'pas vue'}/${c.truth ? label(c.truth) : 'fantôme'}`).join(' ')}`); } }
+    return record(t);
+  }
+  function turnTruth(hits, redo) {
+    if (G.phase !== 'play') return; const t = G.turn;
+    if (t && (!t.hits || redo)) { t.hits = hits; settle(t); pub(); return; }
+    // rien lu pour l'instant : la caméra a peut-être un temps de retard, sinon la volée n'a pas été vue
+    clearTimeout(G.pending?.h); G.pending = { hits, h: setTimeout(async () => { const p = G.pending; G.pending = null; if (!p) return; const cmp = compare([], p.hits); if (!cmp.length) return; tallyUp(cmp, 1); oddAt = 0; await odd('volée non vue', { hits: p.hits }); G.turn = { id: `${Date.now().toString(36)}`, darts: [], ghosts: [], cleared: true, hits: p.hits, cmp, counted: cmp }; pub(); }, 6000) };
   }
 
   // ---------- images gardées sur ce téléphone, pour améliorer la lecture ----------
@@ -159,8 +182,8 @@ export function createSession(video, { onState, onImage }) {
   async function saveIm(k) { if (!saved.has(k)) { const { img } = await ask('get', { id: k }); if (!img) throw new Error('image'); const [c, g] = canvas(); c.width = img.w; c.height = img.h; g.putImageData(new ImageData(img.data, img.w, img.h), 0, 0); const id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`; await db.putFrame(id, await jpg(c)); saved.set(k, id); } return saved.get(k); }
   const wrong = (d) => !same(d.got, d.truth);
   async function record(t) {
-    const all = [...t.darts, ...t.ghosts]; if (!all.length) return;
-    t.saving = (async () => { try { const darts = []; for (const d of all) darts.push({ key: d.id, before: await saveIm(d.before), after: await saveIm(d.after), got: d.got, truth: t.fix?.[d.id] !== undefined ? t.fix[d.id] : d.hit, xy: d.xy, sure: d.sure, guessed: !!d.guessed, ratio: d.ratio }); t.rec = { id: Date.now(), w: G.crop.ow, h: G.crop.oh, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam }, darts }; if (t.fix) for (const d of darts) if (t.fix[d.key] !== undefined) d.truth = t.fix[d.key]; await db.putTurn(t.rec); } catch (e) { note(`volée non gardée ${e.message}`); } })();
+    const all = [...t.darts, ...t.ghosts]; if (!all.length) return; const by = t.cmp && new Map(t.cmp.filter((c) => c.id).map((c) => [c.id, c.truth])); const missed = (t.cmp || []).filter((c) => !c.got);
+    const prevSave = t.saving; t.saving = (async () => { try { await prevSave; const darts = []; for (const d of all) darts.push({ key: d.id, before: await saveIm(d.before), after: await saveIm(d.after), got: d.got, truth: by ? by.get(d.id) ?? null : t.fix?.[d.id] !== undefined ? t.fix[d.id] : d.hit, xy: d.xy, sure: d.sure, guessed: !!d.guessed, ratio: d.ratio }); for (const c of missed) darts.push({ key: 'missed', before: darts[0].before, after: darts[darts.length - 1].after, got: null, truth: c.truth }); t.rec = { id: t.rec?.id || Date.now(), w: G.crop.ow, h: G.crop.oh, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam }, checked: !!t.hits, done: !!t.cleared, darts }; if (t.fix && !by) for (const d of darts) if (t.fix[d.key] !== undefined) d.truth = t.fix[d.key]; await db.putTurn(t.rec); if (t.cleared) db.prune((x) => x.darts.some(wrong)).catch(() => {}); } catch (e) { note(`volée non gardée ${e.message}`); } })();
   }
   let oddAt = 0; async function odd(kind, extra) { if (Date.now() - oddAt < 4000 || !work.width) return; oddAt = Date.now(); try { const id = Date.now(); const image = `souci_${id.toString(36)}`; await db.putFrame(image, await jpg(work)); const ref = await saveIm(G.ref).catch(() => null); await db.putOdd({ id, kind, image, ref, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam }, w: work.width, h: work.height, ...extra, log: G.log.slice(-8) }); } catch { /* tant pis */ } }
   // le vrai score, corrigé sur l'autre téléphone (hit = null : il n'y avait pas de fléchette)
@@ -172,13 +195,13 @@ export function createSession(video, { onState, onImage }) {
   async function errors() { const all = await db.allTurns(); return { bad: all.filter((t) => t.darts.some(wrong)), inc: await db.allOdd(), all }; }
   async function errorsZip() {
     const { bad, inc, all } = await errors(); const idsF = [...new Set([...bad.flatMap((t) => t.darts.flatMap((d) => [d.before, d.after])), ...inc.flatMap((o) => [o.image, o.ref])].filter(Boolean))]; const n = all.reduce((a, t) => a + t.darts.length, 0); const ko = all.reduce((a, t) => a + t.darts.filter(wrong).length, 0);
-    const files = [{ name: 'resultats.json', blob: new Blob([JSON.stringify({ version: 'oche-1', bilan: { flechettes: n, fausses: ko }, ua: navigator.userAgent, video: [video.videoWidth, video.videoHeight], turns: bad, incidents: inc, log: G.log })]) }]; for (const id of idsF) { const f = await db.getFrame(id); if (f) files.push({ name: `${id}.jpg`, blob: f }); }
+    const files = [{ name: 'resultats.json', blob: new Blob([JSON.stringify({ version: 'oche-2', bilan: { ...G.tally, gardees: n, fausses: ko }, ua: navigator.userAgent, video: [video.videoWidth, video.videoHeight], turns: bad, incidents: inc, log: G.log })]) }]; for (const id of idsF) { const f = await db.getFrame(id); if (f) files.push({ name: `${id}.jpg`, blob: f }); }
     return new File([await db.zip(files)], 'oche-camera-erreurs.zip', { type: 'application/zip' });
   }
 
   const session = {
     async start() { await openCamera(); awake(); search(); },
-    cmd(m) { if (m.c === 'hi') { pub(); if (G.phase === 'play' && work.width) boardImage(); else if (G.phase === 'check') showCheck(); } else if (m.c === 'ok' && G.phase === 'check') play(); else if (m.c === 'turn20') turn20(); else if (m.c === 'search' && stream) search(); else if (m.c === 'truth') truth(m.id, m.hit); else if (m.c === 'missed' && G.phase === 'play') { oddAt = 0; odd('fléchette non vue', { hit: m.hit }); } },
+    cmd(m) { if (m.c === 'hi') { pub(); if (G.phase === 'play' && work.width) boardImage(); else if (G.phase === 'check') showCheck(); } else if (m.c === 'ok' && G.phase === 'check') play(); else if (m.c === 'turn20') turn20(); else if (m.c === 'search' && stream) search(); else if (m.c === 'truth') truth(m.id, m.hit); else if (m.c === 'next') next(); else if (m.c === 'hits') turnTruth(m.hits, m.redo); else if (m.c === 'missed' && G.phase === 'play') { oddAt = 0; odd('fléchette non vue', { hit: m.hit }); } },
     pub, errors, errorsZip,
     close() { G.closed = true; run++; clearInterval(guard); document.removeEventListener('visibilitychange', onVis); lock?.release?.().catch(() => {}); stream?.getTracks().forEach((t) => t.stop()); stream = null; wk.terminate(); },
   };

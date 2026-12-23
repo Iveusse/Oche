@@ -8,11 +8,21 @@ import { dartWords } from '../lib/voice.js';
 import { useWakeLock } from '../lib/playclock.js';
 import { camUrl, remote, useRemote } from './remote.js';
 import { nextAction, replaceDart } from './reconcile.js';
+import { isOk } from './compare.js';
 
-export function useCamera({ on, legKey }) {
+export function useCamera({ on, obs = false, legKey }) {
   const S = useRemote(); const mem = useRef({ map: null, applied: new Set(), visits: null }); const ctx = useRef(null);
   const [pick, setPick] = useState(null); const [asked, setAsked] = useState(false);
-  useEffect(() => { if (on) remote.start(); }, [on]);
+  const [view, setView] = useState(null); // observation : null | 'sheet' | 'setup'
+  useEffect(() => { if (on || (obs && remote.observing())) remote.start(); }, [on, obs]);
+  useEffect(() => { if (S.phase === 'play' && view === 'setup') setView(null); }, [S.phase]);
+  // observation : chaque tour saisi à la main part vers la caméra, comme corrigé
+  const typed = useRef({ leg: null, len: 0, max: 0 });
+  useEffect(() => {
+    const c = ctx.current; if (!c) return; const T = typed.current; const n = c.r.turns.length; if (T.leg !== legKey) { typed.current = { leg: legKey, len: n, max: n }; return; }
+    if (n > T.len && obs && S.phase === 'play' && S.online) { const t = c.r.turns[n - 1]; if (!t.darts.some((d) => d.cam)) remote.cmd('hits', { hits: t.darts.map((d) => ({ seg: d.seg, mult: d.mult })), redo: n <= T.max }); }
+    T.len = n; T.max = Math.max(T.max, n);
+  });
   // au moment où on passe en caméra, ce qu'elle a déjà lu ne compte pas
   const was = useRef(false);
   useEffect(() => { if (on && !was.current) { const t = remote.get().turn; if (t) { mem.current.map = { id: t.id, at: -1, leg: -1 }; } mem.current.visits = null; setAsked(false); } was.current = on; }, [on]);
@@ -38,6 +48,7 @@ export function useCamera({ on, legKey }) {
     const slots = [0, 1, 2].map((k) => { const i = idx[k]; if (i === undefined) return null; const d = leg.darts[i]; return { ...d, i, near: near[d.cam] || [], doubt: !!(d.doubt || d.auto) }; });
     const change = (i, d) => { const darts = replaceDart(leg.darts, i, d); const r2 = c.rerun(darts); c.setLeg({ darts, validated: Math.min(leg.validated || 0, r2.turns.length), ...(r2.finishedOrder.length === 0 ? { continueForPlaces: null } : {}) }); };
     return {
+      view, setView,
       S, slots, past, asked, pick, setup: S.phase !== 'play' && !mem.current.live,
       open: (k) => setPick(k), close: () => setPick(null), noAsk: () => setAsked(false),
       threeMiss: () => { setAsked(false); c.addDarts([0, 1, 2].map(() => ({ seg: 0, mult: 0 })), 'Raté'); },
@@ -58,7 +69,7 @@ function Pill({ S }) {
 }
 
 export function CamPanel({ cam, next, solo }) {
-  const { S, slots, past, asked } = cam; const img = S.img?.kind === 'play' ? S.img : null; const lost = !(S.up && S.online); const odd = S.status && S.status !== 'Prêt';
+  const { S, slots, past, asked } = cam; const [sent, setSent] = useState(0); const img = S.img?.kind === 'play' ? S.img : null; const lost = !(S.up && S.online); const odd = S.status && S.status !== 'Prêt';
   const wait = past && S.turn && !S.turn.cleared;
   const msg = lost ? 'Je ne reçois plus la caméra. Vérifie l\'autre téléphone, ou passe sur Cible.' : odd ? S.status : wait ? (solo || !next ? 'Retire tes fléchettes' : `Retire tes fléchettes, ensuite c'est à ${next}`) : slots.some((s) => s?.doubt) ? 'Touche une fléchette orange pour la vérifier' : solo || !next ? 'Prêt, lance' : `Prêt, à ${next} de lancer`;
   return (
@@ -72,6 +83,12 @@ export function CamPanel({ cam, next, solo }) {
           <div className="row"><button className="btn btn-primary grow" onClick={() => cam.open('new')}>Saisir</button><button className="btn btn-ghost grow" onClick={cam.threeMiss}>3 ratés</button><button className="btn btn-ghost grow" onClick={cam.noAsk}>Non</button></div>
         </div>
       ) : <div className={`cam-msg ${lost || odd ? 'warn' : ''}`} role="status">{msg}</div>}
+      {!lost && !asked && (
+        <div className="row cam-tools">
+          <button className="btn btn-ghost grow" disabled={Date.now() - sent < 1500} onClick={() => { remote.cmd('next'); setSent(Date.now()); setTimeout(() => setSent(0), 1600); }}>{sent ? 'OK…' : 'Volée suivante'}</button>
+          <button className="btn btn-ghost grow" onClick={() => remote.cmd('search')}>Recalibrer</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -143,4 +160,39 @@ export function CamSetup({ cam, onQuit }) {
       </>) : (<><div className="h3" style={{ fontSize: 18, lineHeight: 1.35 }}>{i.found ? 'Cible trouvée, ne bouge plus le téléphone…' : 'Je cherche la cible.'}</div>{!i.found && <div style={{ color: 'var(--text-2)', lineHeight: 1.45 }}>Elle doit être vide, entière dans l'image, et vue de biais. Évite les reflets.</div>}<div className="grow" /></>)}</>);
   }
   return <div className="cam-setup">{body}</div>;
+}
+
+// ---------- observation : on saisit comme d'habitude, la caméra lit de son côté et se compare ----------
+export function CamStrip({ cam }) {
+  const { S, setView } = cam; const linked = remote.observing() && S.room; const ok = S.up && S.online; const play = linked && S.phase === 'play'; const t = S.turn; const cmp = t?.cmp; const y = S.tally;
+  const open = () => { if (!linked) remote.observe(true); setView(play ? 'sheet' : 'setup'); };
+  const img = play && S.img?.kind === 'play' ? S.img : null; let main; let sub = null;
+  if (!linked) { main = 'Faire observer la caméra'; sub = 'Tu saisis comme d\'habitude, elle apprend'; }
+  else if (!play) main = S.online ? 'Calibrer la caméra' : 'Relier la caméra';
+  else if (!ok) main = 'Caméra perdue, la partie continue';
+  else if (S.status && S.status !== 'Prêt') main = S.status;
+  else if (cmp?.length) main = <span className="cam-cmp">{cmp.map((c, i) => <span key={i} className={isOk(c) ? 'ok' : 'ko'}>{c.got ? (c.got.mult ? dartLabel(c.got) : 'Hors') : 'Pas vue'} {isOk(c) ? '✓' : `✗ ${c.got ? (c.truth ? (c.truth.mult ? dartLabel(c.truth) : 'raté') : 'fantôme') : dartLabel(c.truth)}`}</span>)}</span>;
+  else if (t && t.darts.length && !t.cleared) main = `Lu : ${t.darts.map((d) => (d.mult ? dartLabel(d) : 'Hors')).join(' · ')}`;
+  else main = 'J\'observe';
+  return (
+    <button className={`cam-strip ${play && !ok ? 'warn' : ''}`} onClick={open}>
+      <span className="cam-thumb">{img ? <CamImage img={img} /> : <Icon.Target />}</span>
+      <span className="grow cam-txt"><b>{main}</b>{sub && <span className="small muted">{sub}</span>}</span>
+      {play && y?.n > 0 ? <span className="cam-pct"><b>{Math.round((100 * y.ok) / y.n)} %</b><span>{y.ok}/{y.n}</span></span> : <Icon.Right />}
+    </button>
+  );
+}
+export function CamObserve({ cam }) {
+  const { S, view, setView } = cam; if (!view) return null;
+  if (view === 'setup') return <CamSetup cam={cam} onQuit={() => setView(null)} />;
+  const img = S.img?.kind === 'play' ? S.img : null; const y = S.tally;
+  return (
+    <Sheet onClose={() => setView(null)} label="Caméra">
+      <div className="between"><span className="h2">Ce que voit la caméra</span><button style={{ color: 'var(--accent)', fontWeight: 700, minHeight: 44 }} onClick={() => setView(null)}>Fermer</button></div>
+      <div className="cam-view" style={{ flex: 'none', height: 'min(40dvh, 330px)' }}>{img ? <CamImage img={img} /> : <div className="muted">J'attends l'image…</div>}<Pill S={S} /></div>
+      <div style={{ lineHeight: 1.45 }}>{y?.n > 0 ? <><b>{y.ok} fléchettes bien lues sur {y.n}</b> par rapport à ta saisie.</> : 'Elle se compare à chaque volée que tu saisis.'} Ta partie ne dépend pas d'elle.</div>
+      <div className="row"><button className="btn btn-ghost grow" onClick={() => { remote.cmd('next'); setView(null); }}>Cible vidée</button><button className="btn btn-ghost grow" onClick={() => { remote.cmd('search'); setView('setup'); }}>Recalibrer</button></div>
+      <button className="btn btn-ghost" onClick={() => { remote.observe(false); setView(null); }}>Débrancher la caméra</button>
+    </Sheet>
+  );
 }

@@ -3,6 +3,11 @@ import { load, save } from './store.js';
 // Nouveautés affichées à l'ouverture. À CHAQUE mise en ligne visible : ajouter une entrée EN HAUT, avec un id + 1.
 // teamOnly: 'qlik' = visible seulement par l'équipe qui a les thèmes Qlik.
 export const CHANGELOG = [
+  { id: 5, date: '23 décembre', title: 'La caméra observe, toi tu saisis 📷', items: [
+    'Pendant la bêta, tu saisis tes scores avec Cible ou Boutons et la caméra se compare à toi',
+    'Le choix « Auto » la laisse compter toute seule',
+    'Corrigé : la caméra restait bloquée après la première volée, et ratait les fléchettes lancées vite',
+  ] },
   { id: 4, date: '23 décembre', title: 'Score à la caméra, en bêta 📷', items: [
     'Un deuxième téléphone sur trépied lit les fléchettes, et tu gardes la partie en main',
     'À activer dans les Réglages, puis choisis « Caméra » pendant une partie',

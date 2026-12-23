@@ -634,6 +634,8 @@ html.playing body { position: fixed; inset: 0; width: 100%; }
 .cam-pill.flat { position: static; align-self: center; background: none; font-size: 16px; }
 .cam-msg { width: 100%; background: var(--accent-bg); border: 1px solid var(--accent); border-radius: 12px; padding: 9px 12px; text-align: center; font-weight: 700; color: var(--text); }
 .cam-msg.warn { background: var(--card); border-color: #ffc24b; }
+.cam-tools { width: 100%; gap: 8px; }
+.cam-tools .btn { height: 44px; font-size: 14px; padding: 0 8px; }
 .cam-msg.ask { display: flex; flex-direction: column; gap: 8px; }
 .cam-msg.ask .btn { height: 46px; font-size: 14px; padding: 0 8px; }
 .dart-box.cam { color: var(--text); }
@@ -655,3 +657,14 @@ html.playing body { position: fixed; inset: 0; width: 100%; }
 .cam-page video { width: 100%; max-height: 48dvh; object-fit: contain; border-radius: 16px; background: #000; }
 .cam-page video.off { position: absolute; width: 2px; height: 2px; opacity: 0.01; }
 .cam-dim { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.93); color: #8a97ad; font-size: 16px; line-height: 1.5; }
+.cam-strip { width: 100%; flex: none; min-height: 52px; display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 4px 4px; text-align: left; color: var(--text); font-size: 14px; }
+.cam-strip.warn { border-color: #ffc24b; }
+.cam-thumb { width: 44px; height: 44px; flex: none; border-radius: 9px; overflow: hidden; background: var(--card); display: flex; align-items: center; justify-content: center; color: var(--accent); }
+.cam-thumb svg { max-width: 100%; max-height: 100%; }
+.cam-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.cam-cmp { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.cam-cmp .ok { color: var(--good); } .cam-cmp .ko { color: #ffc24b; }
+.cam-pct { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; } .cam-pct span { font-size: 12px; color: var(--muted); }
+.slim-off { display: none !important; }
+.cam-strip { min-height: 46px; padding-top: 2px; padding-bottom: 2px; }
+.cam-thumb { width: 40px; height: 40px; }

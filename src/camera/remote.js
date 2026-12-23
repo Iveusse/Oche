@@ -4,12 +4,12 @@ import { load, save } from '../lib/store.js';
 import { newRoom, openLink, validRoom } from './link.js';
 
 // phase : off (personne) | hello (page ouverte, caméra pas encore lancée) | search | check | play
-const EMPTY = { room: null, up: false, seen: 0, online: false, phase: 'off', status: '', info: null, turn: null, visits: null, img: null };
+const EMPTY = { room: null, up: false, seen: 0, online: false, phase: 'off', status: '', info: null, turn: null, visits: null, tally: null, img: null };
 let S = EMPTY; let link = null; let timer = null; const subs = new Set();
 const set = (p) => { S = { ...S, ...p }; for (const f of subs) f(); };
 
 function onMsg(m) {
-  if (m.t === 'state') set({ seen: Date.now(), online: true, phase: m.phase, status: m.status || '', info: m.info || null, turn: m.turn || null, visits: m.visits ?? 0 });
+  if (m.t === 'state') set({ seen: Date.now(), online: true, phase: m.phase, status: m.status || '', info: m.info || null, turn: m.turn || null, visits: m.visits ?? 0, tally: m.tally || null });
   else if (m.t === 'img') set({ seen: Date.now(), online: true, img: { src: m.src, tips: m.tips || [], kind: m.kind, w: m.w, h: m.h } });
   else if (m.t === 'bye') set({ online: false, phase: 'off', img: null, turn: null });
 }
@@ -25,6 +25,9 @@ export const remote = {
   },
   // nouveau QR : l'ancien téléphone caméra n'est plus relié
   reset() { remote.cmd('stop'); remote.stop(); save('camRoom', null); remote.start(); },
+  // la caméra observe pendant qu'on saisit à la main
+  observing: () => load('camObs', false) === true,
+  observe(v) { save('camObs', v); if (v) remote.start(); else { remote.cmd('stop'); remote.stop(); } for (const f of subs) f(); },
   stop() { link?.close(); link = null; clearInterval(timer); set(EMPTY); },
   cmd(c, o = {}) { return link?.send({ t: 'cmd', c, ...o }); },
 };

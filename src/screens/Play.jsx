@@ -22,7 +22,7 @@ import { liveChances, LIVE_MODES } from '../engine/livechance.js';
 import { shanghaiLive, x01Live, x01Profile } from '../engine/winprob.js';
 import { numberQuip, praiseTurn, roastTurn, roastLoss, resetRoast, trashOn, setTrashOn } from '../lib/roast.js';
 import { camBeta } from '../camera/link.js';
-import { CamPanel, CamPicker, CamSetup, useCamera } from '../camera/CamPlay.jsx';
+import { CamObserve, CamPanel, CamPicker, CamSetup, CamStrip, useCamera } from '../camera/CamPlay.jsx';
 import { canListen, dartWords, parseSpeech, speak, startListening, voiceOn, setVoiceOn } from '../lib/voice.js';
 
 // ---------- annonces vocales ----------
@@ -400,7 +400,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   // partie finie : plus de pourcentage (les valeurs gardées en mémoire seraient périmées)
   const chancesAll = r.over ? null : (x01Chances || chancesShown || (LIVE_MODES.includes(game.mode) ? liveShown : null));
 
-  const camHook = useCamera({ on: input === 'cam' && !leg.done, legKey: legs.length });
+  const camHook = useCamera({ on: input === 'cam' && !leg.done, obs: input !== 'cam' && camBeta() && !leg.done, legKey: legs.length });
   if (leg.done) {
     return training
       ? <TrainingEnd game={game} r={r} records={records} onEnd={onEnd} onReplay={onReplay} />
@@ -562,6 +562,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   }
 
   // texte de la barre de finish quand il n'y a rien à proposer : la place reste réservée pour que l'écran ne saute pas
+  const slim = !camOn && camBeta() && buttons; // bandeau caméra + pavé : on garde des touches assez hautes
   const coIdle = !coMode ? '' : game.mode === 'x01' && !tps.opened ? 'ouvre d\'abord le jeu' : tps.rem > 170 ? 'à partir de 170 restants' : '';
   const markers = tDarts.filter((d) => typeof d.x === 'number');
 
@@ -617,7 +618,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
       {training && <div className="between"><span className="h3">{byId[r.ps[0].id]?.name}</span><span className="small muted">{MODE_LABEL[game.mode]}</span></div>}
 
       {coMode && (checkout ? <CheckoutBar {...checkout} /> : (
-        <div className="checkout-bar off">
+        <div className={`checkout-bar off ${slim ? 'slim-off' : ''}`}>
           <span className="lbl">Finish</span>
           <span className="small" style={{ color: 'var(--muted)' }}>{coIdle}</span>
         </div>
@@ -633,8 +634,9 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
         </div>
       )}
       {(PAD_MODES.includes(game.mode) || camBeta()) && (
-        <Seg options={[['board', 'Cible'], ...(PAD_MODES.includes(game.mode) ? [['buttons', 'Boutons']] : []), ...(game.mode === 'shanghai' ? [['pad', 'Clavier']] : []), ...(camBeta() ? [['cam', 'Caméra']] : [])]} value={input} onChange={setInput} />
+        <Seg options={[['board', 'Cible'], ...(PAD_MODES.includes(game.mode) ? [['buttons', 'Boutons']] : []), ...(game.mode === 'shanghai' ? [['pad', 'Clavier']] : []), ...(camBeta() ? [['cam', 'Auto']] : [])]} value={input} onChange={setInput} />
       )}
+      {!camOn && camBeta() && <CamStrip cam={cam} />}
       {camOn ? (
         <CamPanel cam={cam} next={r.over || r.awaiting ? null : byId[r.ps[r.cur].id]?.name} solo={r.ps.length === 1} />
       ) : buttons && ATC_MODE ? (
@@ -658,7 +660,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
         </div>
       )}
 
-      <div className="turn-strip">
+      <div className={`turn-strip ${slim && !coIdle ? 'slim-off' : ''}`}>
         {camOn ? cam.slots.map((c, k) => (
           <button key={k} className={`dart-box cam ${c ? 'filled' : ''} ${c?.doubt ? 'doubt' : ''}`} aria-label={c ? `Fléchette ${k + 1}, ${dartLabel(c)}, corriger` : `Fléchette ${k + 1}, saisir`} disabled={!c && cam.past} onClick={() => cam.open(k)}>
             <div className="a">{c ? (c.mult ? dartLabel(c) : 'Raté') : cam.past ? '-' : '+'}</div>
@@ -707,6 +709,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
         {r.awaiting && <button className="btn btn-primary grow" onClick={validate}>Valider la fin</button>}
       </div>
 
+      {!camOn && camBeta() && <CamObserve cam={cam} />}
       {camOn && <CamPicker cam={cam} />}
       {camOn && cam.setup && <CamSetup cam={cam} onQuit={() => setInput('board')} />}
 

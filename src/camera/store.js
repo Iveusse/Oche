@@ -10,6 +10,9 @@ export const allOdd = () => run('odd', 'readonly', (s) => s.getAll());
 export const putOdd = async (o) => { await run('odd', 'readwrite', (s) => s.put(o)); const l = await allOdd(); for (const x of l.slice(0, Math.max(0, l.length - 40))) { await run('odd', 'readwrite', (s) => s.delete(x.id)); if (x.image) await run('frames', 'readwrite', (s) => s.delete(x.image)); } };
 export const wipe = async () => { await run('odd', 'readwrite', (s) => s.clear()); await run('frames', 'readwrite', (s) => s.clear()); await run('turns', 'readwrite', (s) => s.clear()); };
 
+// on garde toutes les volées avec erreur, et seulement les 40 dernières sans erreur
+export const prune = async (isBad) => { const all = await allTurns(); const good = all.filter((t) => !isBad(t)); const drop = good.slice(0, Math.max(0, good.length - 40)); if (!drop.length) return; const gone = new Set(drop.map((t) => t.id)); const used = new Set([...all.filter((t) => !gone.has(t.id)).flatMap((t) => t.darts.flatMap((d) => [d.before, d.after])), ...(await allOdd()).map((o) => o.ref)]); for (const t of drop) { await run('turns', 'readwrite', (s) => s.delete(t.id)); for (const f of new Set(t.darts.flatMap((d) => [d.before, d.after]))) if (!used.has(f)) await run('frames', 'readwrite', (s) => s.delete(f)); } };
+
 const T = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 export async function zip(files) { // [{ name, blob }]

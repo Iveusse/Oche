@@ -35,3 +35,10 @@ describe('caméra : rapprochement avec la partie', () => {
     for (let r = 3.5; r < 180; r += 4) for (let a = 1; a < 360; a += 7) { const [x, y] = polar(r, a); const h = ocheHit(x / 170, y / 170); const c = hitTest(x, y); if (Math.abs(r - 170) > 2 && a % 18 !== 9) expect([c.seg, c.mult], `${r} ${a}`).toEqual([h.seg, h.mult]); }
   });
 });
+import { compare, score } from '../src/camera/compare.js';
+describe('caméra : comparaison avec la saisie', () => {
+  const h = (seg, mult = 1) => ({ seg, mult }); const d = (id, got, near = []) => ({ id, got, near });
+  it('même volée dans un autre ordre : tout est juste', () => { expect(score(compare([d('1', h(5)), d('2', h(20, 3))], [h(20, 3), h(5), h(0, 0)]))).toEqual({ n: 2, ok: 2 }); });
+  it('associe une erreur à la zone voisine', () => { const c = compare([d('1', h(1), [h(20)]), d('2', h(7))], [h(20), h(7), h(3)]); expect(c[0].truth).toEqual(h(20)); expect(c[2]).toEqual({ got: null, truth: h(3) }); });
+  it('repère un fantôme', () => { expect(compare([d('1', h(12)), d('2', h(9))], [h(9), h(0, 0), h(0, 0)]).find((c) => c.id === '1').truth).toBe(null); });
+});

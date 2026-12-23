@@ -112,5 +112,6 @@ et Playwright ; ils simulent Supabase, donc ne touchent pas à vos vraies donné
 - `src/camera/link.js`, `remote.js` : liaison par Supabase Realtime (broadcast). Rien n'est écrit en base. Images limitées à 230 Ko par message.
 - `src/camera/reconcile.js` : règles entre volée vue et tour de jeu (testées dans `tests/camera.test.js`).
 - `src/camera/CamPlay.jsx` : saisie « Caméra » dans `Play.jsx`.
+- Deux façons de l'utiliser. **Observation** (par défaut en bêta) : on saisit avec Cible ou Boutons, chaque tour saisi part vers la caméra comme corrigé (`compare.js`), et la partie ne dépend pas d'elle. **Auto** : la caméra compte toute seule.
 - Une fléchette lue par la caméra porte `cam` (identifiant), et `doubt`, `auto` (raté ajouté d'office) ou `fixed` (corrigée).
 - Parcours à deux téléphones simulés : `scripts/visual/camera-check.mjs`.

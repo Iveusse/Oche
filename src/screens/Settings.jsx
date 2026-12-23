@@ -126,7 +126,7 @@ export function SettingsSheet({ onClose, onProfile, demo, onDemo, players = [], 
       <div className="between panel" style={{ background: 'var(--card)', flexDirection: 'row', alignItems: 'center' }}>
         <div className="grow">
           <div style={{ fontWeight: 700 }}>Score à la caméra (bêta)</div>
-          <div className="small muted" style={{ lineHeight: 1.4 }}>Un deuxième téléphone sur trépied lit les fléchettes. Ajoute un choix « Caméra » pendant les parties, à côté de Cible et Boutons. Pointes acier, et ça se trompe encore.</div>
+          <div className="small muted" style={{ lineHeight: 1.4 }}>Un deuxième téléphone sur trépied lit les fléchettes. Tu saisis tes scores comme d'habitude, la caméra observe et se compare à toi. Le choix « Auto » la laisse compter toute seule. Pointes acier.</div>
         </div>
         <Switch on={cam} onChange={(v) => { setCam(v); setCamBeta(v); }} label="Score à la caméra (bêta)" />
       </div>
