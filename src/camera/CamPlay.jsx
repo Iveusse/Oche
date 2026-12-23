@@ -6,9 +6,10 @@ import { Icon, Sheet } from '../components/ui.jsx';
 import { dartLabel } from '../lib/board.js';
 import { dartWords } from '../lib/voice.js';
 import { useWakeLock } from '../lib/playclock.js';
+import { camBeta, camShare } from './link.js';
 import { camUrl, remote, useRemote } from './remote.js';
 import { nextAction, replaceDart } from './reconcile.js';
-import { isOk, unknown } from './compare.js';
+import { isOk, score, unknown } from './compare.js';
 
 export function useCamera({ on, obs = false, legKey, loose = false }) {
   const S = useRemote(); const mem = useRef({ map: null, applied: new Set(), visits: null }); const ctx = useRef(null);
@@ -163,7 +164,7 @@ export function CamSetup({ cam, onQuit }) {
 }
 
 // ---------- observation : on saisit comme d'habitude, la caméra lit de son côté et se compare ----------
-export function CamStrip({ cam }) {
+export function CamStrip({ cam, mini = false }) {
   const { S, setView } = cam; const linked = remote.observing() && S.room; const ok = S.up && S.online; const play = linked && S.phase === 'play'; const t = S.turn; const cmp = t?.cmp; const y = S.tally;
   const open = () => { if (!linked) remote.observe(true); setView(play ? 'sheet' : 'setup'); };
   const img = play && S.img?.kind === 'play' ? S.img : null; let main; let sub = null;
@@ -174,6 +175,7 @@ export function CamStrip({ cam }) {
   else if (cmp?.length) main = <span className="cam-cmp">{cmp.map((c, i) => <span key={i} className={unknown(c) ? '' : isOk(c) ? 'ok' : 'ko'}>{c.got ? (c.got.mult ? dartLabel(c.got) : 'Hors') : 'Pas vue'} {unknown(c) ? '' : isOk(c) ? '✓' : `✗ ${c.got ? (c.truth ? (c.truth.mult ? dartLabel(c.truth) : 'raté') : 'fantôme') : dartLabel(c.truth)}`}</span>)}</span>;
   else if (t && t.darts.length && !t.cleared) main = `Lu : ${t.darts.map((d) => (d.mult ? dartLabel(d) : 'Hors')).join(' · ')}`;
   else main = 'J\'observe';
+  if (mini) { const c = cmp ? score(cmp) : null; const st = play && !ok ? 'warn' : c?.n ? (c.ok === c.n ? 'good' : 'warn') : ''; return <button className={`cam-mini ${st}`} aria-label="Caméra" onClick={open}><span className="cam-thumb">{img ? <CamImage img={img} /> : <Icon.Target />}</span>{c?.n > 0 && <b>{c.ok}/{c.n}</b>}</button>; }
   return (
     <button className={`cam-strip ${play && !ok ? 'warn' : ''}`} onClick={open}>
       <span className="cam-thumb">{img ? <CamImage img={img} /> : <Icon.Target />}</span>
@@ -195,4 +197,12 @@ export function CamObserve({ cam }) {
       <button className="btn btn-ghost" onClick={() => { remote.observe(false); setView(null); }}>Débrancher la caméra</button>
     </Sheet>
   );
+}
+
+// Fin de leg ou de partie : la caméra envoie ce qui reste, sans qu'on ait à y toucher
+export function CamSent({ now }) {
+  const S = useRemote(); useEffect(() => { if (camBeta() && S.room) remote.cmd('flush'); }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!camBeta() || !camShare() || !S.room || S.phase !== 'play') return null;
+  const t = !S.online ? 'Caméra déconnectée : ses images partiront au prochain lancement' : S.sent === 'sending' ? 'J\'envoie les images de la caméra…' : S.sent === 'ok' ? 'Images de la caméra envoyées ✓' : S.sent === 'full' ? 'Stockage plein : les images restent sur le téléphone caméra' : S.sent === 'ko' ? 'Images pas encore parties, je réessaie tout seul' : 'Je prépare les images de la caméra…';
+  return <div className="small" role="status" style={{ textAlign: 'center', color: 'var(--text-2)' }}>{t}</div>;
 }

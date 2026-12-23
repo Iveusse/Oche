@@ -22,7 +22,7 @@ import { liveChances, LIVE_MODES } from '../engine/livechance.js';
 import { shanghaiLive, x01Live, x01Profile } from '../engine/winprob.js';
 import { numberQuip, praiseTurn, roastTurn, roastLoss, resetRoast, trashOn, setTrashOn } from '../lib/roast.js';
 import { camBeta } from '../camera/link.js';
-import { CamObserve, CamPanel, CamPicker, CamSetup, CamStrip, useCamera } from '../camera/CamPlay.jsx';
+import { CamObserve, CamPanel, CamPicker, CamSent, CamSetup, CamStrip, useCamera } from '../camera/CamPlay.jsx';
 import { canListen, dartWords, parseSpeech, speak, startListening, voiceOn, setVoiceOn } from '../lib/voice.js';
 
 // ---------- annonces vocales ----------
@@ -617,7 +617,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
       {game.mode === 'cricket' && <CricketPanel r={r} players={byId} thrower={thrower} />}
       {training && <div className="between"><span className="h3">{byId[r.ps[0].id]?.name}</span><span className="small muted">{MODE_LABEL[game.mode]}</span></div>}
 
-      {coMode && (checkout ? <CheckoutBar {...checkout} /> : (
+      {coMode && (checkout ? (slim ? <div className="co-cam"><CheckoutBar {...checkout} /><CamStrip cam={cam} mini /></div> : <CheckoutBar {...checkout} />) : (
         <div className={`checkout-bar off ${slim ? 'slim-off' : ''}`}>
           <span className="lbl">Finish</span>
           <span className="small" style={{ color: 'var(--muted)' }}>{coIdle}</span>
@@ -636,7 +636,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
       {(PAD_MODES.includes(game.mode) || camBeta()) && (
         <Seg options={[['board', 'Cible'], ...(PAD_MODES.includes(game.mode) ? [['buttons', 'Boutons']] : []), ...(game.mode === 'shanghai' ? [['pad', 'Clavier']] : []), ...(camBeta() ? [['cam', 'Auto']] : [])]} value={input} onChange={setInput} />
       )}
-      {!camOn && camBeta() && <CamStrip cam={cam} />}
+      {!camOn && camBeta() && !(slim && coMode && checkout) && <CamStrip cam={cam} />}
       {camOn ? (
         <CamPanel cam={cam} next={r.over || r.awaiting ? null : byId[r.ps[r.cur].id]?.name} solo={r.ps.length === 1} />
       ) : buttons && ATC_MODE ? (
@@ -660,7 +660,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
         </div>
       )}
 
-      <div className={`turn-strip ${slim && !coIdle ? 'slim-off' : ''}`}>
+      <div className="turn-strip">
         {camOn ? cam.slots.map((c, k) => (
           <button key={k} className={`dart-box cam ${c ? 'filled' : ''} ${c?.doubt ? 'doubt' : ''}`} aria-label={c ? `Fléchette ${k + 1}, ${dartLabel(c)}, corriger` : `Fléchette ${k + 1}, saisir`} disabled={!c && cam.past} onClick={() => cam.open(k)}>
             <div className="a">{c ? (c.mult ? dartLabel(c) : 'Raté') : cam.past ? '-' : '+'}</div>
@@ -1116,6 +1116,7 @@ function LegEnd({ game, byId, history, onUpdate, onEnd }) {
         </div>
       </div>
 
+      <CamSent now={legs.length} />
       <Celebrations game={game} byId={byId} history={history} />
 
       <div className="col" style={{ gap: 6 }}>
@@ -1177,6 +1178,7 @@ function TrainingEnd({ game, records, onEnd, onReplay }) {
     <div className="screen" style={{ justifyContent: 'center' }}>
       <div className="label">{MODE_LABEL[game.mode]}</div>
       <div className="h1" style={{ fontSize: 40 }}>{res ? res.label : 'Session terminée'}</div>
+      <CamSent now={game.id} />
       {res && game.mode !== 'train-free' && (
         <div style={{ color: isRecord ? 'var(--accent)' : 'var(--text-2)', fontWeight: 700 }}>
           {isRecord ? 'Nouveau record !' : `Record : ${rec.label}`}
