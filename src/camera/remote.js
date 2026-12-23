@@ -21,7 +21,7 @@ export const remote = {
     let room = load('camRoom', null); if (!validRoom(room)) { room = newRoom(); save('camRoom', room); }
     set({ ...EMPTY, room });
     link = openLink(room, 'main', onMsg, (up) => { set({ up }); if (up) remote.cmd('hi'); });
-    timer = setInterval(() => { if (S.online && Date.now() - S.seen > 9000) set({ online: false }); else if (!S.online && S.up) remote.cmd('hi'); }, 3000);
+    timer = setInterval(() => { if (S.online && Date.now() - S.seen > 9000) set({ online: false }); else if (S.up) remote.cmd(S.online ? 'ping' : 'hi'); }, 3000);
   },
   // nouveau QR : l'ancien téléphone caméra n'est plus relié
   reset() { remote.cmd('stop'); remote.stop(); save('camRoom', null); remote.start(); },

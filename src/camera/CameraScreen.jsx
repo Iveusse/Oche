@@ -5,13 +5,13 @@ import { createSession } from './session.js';
 
 export default function CameraScreen({ room }) {
   const video = useRef(null); const ses = useRef(null); const link = useRef(null); const last = useRef({ phase: 'hello' });
-  const [up, setUp] = useState(false); const [st, setSt] = useState({ phase: 'hello' }); const [err, setErr] = useState(''); const [dim, setDim] = useState(false); const [stopped, setStopped] = useState(null); const [busy, setBusy] = useState(false); const zip = useRef(null); const [zipMsg, setZipMsg] = useState('');
+  const [up, setUp] = useState(false); const [peer, setPeer] = useState(false); const heard = useRef(0); const [st, setSt] = useState({ phase: 'hello' }); const [err, setErr] = useState(''); const [dim, setDim] = useState(false); const [stopped, setStopped] = useState(null); const [busy, setBusy] = useState(false); const zip = useRef(null); const [zipMsg, setZipMsg] = useState('');
   const ok = validRoom(room);
   useEffect(() => {
     if (!ok) return undefined;
     const push = () => link.current?.send({ t: 'state', ...last.current });
-    link.current = openLink(room, 'cam', (m) => { if (m.t !== 'cmd') return; if (m.c === 'stop') { end(false); return; } if (ses.current) ses.current.cmd(m); else push(); }, (u) => { setUp(u); if (u) push(); });
-    const beat = setInterval(push, 3000);
+    link.current = openLink(room, 'cam', (m) => { if (m.t !== 'cmd') return; heard.current = Date.now(); setPeer(true); if (m.c === 'ping') return; if (m.c === 'stop') { end(false); return; } if (ses.current) ses.current.cmd(m); else push(); }, (u) => { setUp(u); if (u) push(); });
+    const beat = setInterval(() => { push(); if (Date.now() - heard.current > 9000) setPeer(false); }, 3000);
     return () => { clearInterval(beat); link.current?.send({ t: 'bye' }); link.current?.close(); ses.current?.close(); ses.current = null; };
   }, [room]); // eslint-disable-line react-hooks/exhaustive-deps
   // l'écran s'assombrit pendant le jeu (il doit rester allumé pour filmer)
@@ -38,7 +38,7 @@ export default function CameraScreen({ room }) {
   const live = !stopped && st.phase !== 'hello';
   return (
     <div className="cam-page">
-      {!stopped && <div className="cam-pill flat"><i style={up ? undefined : { background: 'var(--bad)' }} />{up ? 'Relié à l\'autre téléphone' : 'Connexion…'}</div>}
+      {!stopped && <div className="cam-pill flat"><i style={up && peer ? undefined : { background: 'var(--bad)' }} />{!up ? 'Connexion…' : peer ? 'Relié à l\'autre téléphone' : 'J\'attends l\'autre téléphone…'}</div>}
       <video ref={video} playsInline muted autoPlay className={live ? '' : 'off'} />
       {stopped ? (<>
         <div className="h1">Caméra arrêtée</div>
