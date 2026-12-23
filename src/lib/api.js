@@ -107,3 +107,9 @@ export async function resetPlayer(code, playerId) {
   }
   return data;
 }
+
+// ---------- caméra (bêta) : images des erreurs ----------
+export const camOpen = (room) => rpc('oche_cam_open', { p_room: room });
+export const camClose = (room) => rpc('oche_cam_close', { p_room: room });
+// côté téléphone caméra : pas de code d'équipe, seulement le secret de liaison
+export async function camSend(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw new Error(error.message); return data; }

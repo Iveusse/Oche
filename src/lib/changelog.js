@@ -3,9 +3,10 @@ import { load, save } from './store.js';
 // Nouveautés affichées à l'ouverture. À CHAQUE mise en ligne visible : ajouter une entrée EN HAUT, avec un id + 1.
 // teamOnly: 'qlik' = visible seulement par l'équipe qui a les thèmes Qlik.
 export const CHANGELOG = [
-  { id: 6, date: '23 décembre', title: 'La caméra lit bien mieux 🎯', items: [
+  { id: 7, date: '23 décembre', title: 'La caméra lit bien mieux 🎯', items: [
     'Réglée sur de vraies photos : elle trouve la vraie pointe, même dans l\'ombre',
     'Elle mesure les anneaux de ta cible au lieu de supposer leur taille',
+    'Les images des erreurs partent toutes seules, plus besoin d\'envoyer le zip (à couper dans les Réglages)',
     'Au Shanghai et autres, « Raté » veut dire « ailleurs dans la cible » : ce n\'est plus compté comme une erreur',
   ] },
   { id: 5, date: '23 décembre', title: 'La caméra observe, toi tu saisis 📷', items: [

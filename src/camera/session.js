@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const canvas = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d', { willReadFrequently: true })]; };
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(`oche.cam.${k}`)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(`oche.cam.${k}`, JSON.stringify(v)); } catch { /* tant pis */ } } };
 
-export function createSession(video, { onState, onImage }) {
+export function createSession(video, { onState, onImage, onSend = null }) {
   const G = { phase: 'off', status: '', info: null, turn: null, n: 0, visits: 0, visit: false, pending: null, tally: ls.get('tally2', { n: 0, ok: 0 }), ratios: ls.get('ratios', []), log: [], closed: false, high: ls.get('high', true) };
   const [work, wg] = canvas(); const [tiny, tg] = canvas(); const [fc, fg] = canvas(); const [out, og] = canvas();
   let stream = null; let lock = null; let run = 0; let reopening = false;
@@ -179,19 +179,19 @@ export function createSession(video, { onState, onImage }) {
   }
 
   // ---------- images gardées sur ce téléphone, pour améliorer la lecture ----------
-  const saved = new Map(); const jpg = (c) => new Promise((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error('jpeg'))), 'image/jpeg', 0.92));
+  const saved = new Map(); const jpg = (c) => new Promise((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error('jpeg'))), 'image/jpeg', 0.88));
   async function saveIm(k) { if (!saved.has(k)) { const { img } = await ask('get', { id: k }); if (!img) throw new Error('image'); const [c, g] = canvas(); c.width = img.w; c.height = img.h; g.putImageData(new ImageData(img.data, img.w, img.h), 0, 0); const id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`; await db.putFrame(id, await jpg(c)); saved.set(k, id); } return saved.get(k); }
   const wrong = (d) => !d.truth?.any && !same(d.got, d.truth);
   async function record(t) {
     const all = [...t.darts, ...t.ghosts]; if (!all.length) return; const by = t.cmp && new Map(t.cmp.filter((c) => c.id).map((c) => [c.id, c.truth])); const missed = (t.cmp || []).filter((c) => !c.got);
-    const prevSave = t.saving; t.saving = (async () => { try { await prevSave; const darts = []; for (const d of all) darts.push({ key: d.id, before: await saveIm(d.before), after: await saveIm(d.after), got: d.got, truth: by ? by.get(d.id) ?? null : t.fix?.[d.id] !== undefined ? t.fix[d.id] : d.hit, xy: d.xy, sure: d.sure, guessed: !!d.guessed, ratio: d.ratio }); for (const c of missed) darts.push({ key: 'missed', before: darts[0].before, after: darts[darts.length - 1].after, got: null, truth: c.truth }); t.rec = { id: t.rec?.id || Date.now(), w: G.crop.ow, h: G.crop.oh, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam, rings: G.cal.rings }, engine: ENGINE, checked: !!t.hits, done: !!t.cleared, darts }; if (t.fix && !by) for (const d of darts) if (t.fix[d.key] !== undefined) d.truth = t.fix[d.key]; await db.putTurn(t.rec); if (t.cleared) db.prune((x) => x.darts.some(wrong)).catch(() => {}); } catch (e) { note(`volée non gardée ${e.message}`); } })();
+    const prevSave = t.saving; t.saving = (async () => { try { await prevSave; const darts = []; for (const d of all) darts.push({ key: d.id, before: await saveIm(d.before), after: await saveIm(d.after), got: d.got, truth: by ? by.get(d.id) ?? null : t.fix?.[d.id] !== undefined ? t.fix[d.id] : d.hit, xy: d.xy, sure: d.sure, guessed: !!d.guessed, ratio: d.ratio }); for (const c of missed) darts.push({ key: 'missed', before: darts[0].before, after: darts[darts.length - 1].after, got: null, truth: c.truth }); t.rec = { id: t.rec?.id || Date.now(), w: G.crop.ow, h: G.crop.oh, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam, rings: G.cal.rings }, engine: ENGINE, checked: !!t.hits, done: !!t.cleared, darts }; if (t.fix && !by) for (const d of darts) if (t.fix[d.key] !== undefined) d.truth = t.fix[d.key]; await db.putTurn(t.rec); if (t.cleared) later(4000); if (t.cleared) db.prune((x) => x.darts.some(wrong)).catch(() => {}); } catch (e) { note(`volée non gardée ${e.message}`); } })();
   }
-  let oddAt = 0; async function odd(kind, extra) { if (Date.now() - oddAt < 4000 || !work.width) return; oddAt = Date.now(); try { const id = Date.now(); const image = `souci_${id.toString(36)}`; await db.putFrame(image, await jpg(work)); const ref = await saveIm(G.ref).catch(() => null); await db.putOdd({ id, kind, image, ref, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam, rings: G.cal.rings }, engine: ENGINE, w: work.width, h: work.height, ...extra, log: G.log.slice(-8) }); } catch { /* tant pis */ } }
+  let oddAt = 0; async function odd(kind, extra) { if (Date.now() - oddAt < 4000 || !work.width) return; oddAt = Date.now(); try { const id = Date.now(); const image = `souci_${id.toString(36)}`; await db.putFrame(image, await jpg(work)); const ref = await saveIm(G.ref).catch(() => null); await db.putOdd({ id, kind, image, ref, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam, rings: G.cal.rings }, engine: ENGINE, w: work.width, h: work.height, ...extra, log: G.log.slice(-8) }); later(4000); } catch { /* tant pis */ } }
   // le vrai score, corrigé sur l'autre téléphone (hit = null : il n'y avait pas de fléchette)
   async function truth(id, hit) {
     const t = G.turn; if (!t) return; t.fix = { ...(t.fix || {}), [id]: hit }; const i = t.darts.findIndex((d) => d.id === id);
     if (i >= 0) { if (hit) t.darts[i].hit = hit; else { const [d] = t.darts.splice(i, 1); t.ghosts.push(d); if (!t.darts.length && !t.cleared) { G.empty = G.ref; ask('clear'); t.cleared = true; record(t); } } pub(); }
-    if (t.saving) { await t.saving; if (t.rec) { const d = t.rec.darts.find((q) => q.key === id); if (d) { d.truth = hit; db.putTurn(t.rec).catch(() => {}); } } }
+    if (t.saving) { await t.saving; if (t.rec) { const d = t.rec.darts.find((q) => q.key === id); if (d) { d.truth = hit; db.putTurn(t.rec).then(() => later(4000)).catch(() => {}); } } }
   }
   async function errors() { const all = (await db.allTurns()).filter((t) => t.engine === ENGINE); return { bad: all.filter((t) => t.darts.some(wrong)), good: all.filter((t) => t.checked && !t.darts.some(wrong)).slice(-10), inc: (await db.allOdd()).filter((o) => o.engine === ENGINE), all }; }
   async function errorsZip() {
@@ -201,11 +201,30 @@ export function createSession(video, { onState, onImage }) {
     return new File([await db.zip(files)], 'oche-camera-erreurs.zip', { type: 'application/zip' });
   }
 
+  // ---------- envoi automatique dans la base privée (si l'autre téléphone l'autorise) ----------
+  let share = false; let again = null; const done = ls.get('sent', {}); const b64 = (blob) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => ko(r.error); r.readAsDataURL(blob); });
+  const later = (ms) => { if (!share || G.closed) return; clearTimeout(again); again = setTimeout(flush, ms); };
+  let current = null; const flush = () => { current = (current || Promise.resolve()).then(push, push); return current; }; // un envoi à la fois
+  async function push() {
+    if (!share || !onSend) return false; let ok = true;
+    try {
+      const e = await errors(); const list = [...e.bad.filter((t) => t.done).map((t) => ['turn', t]), ...e.inc.map((o) => ['odd', o]), ...e.good.filter((t) => t.done).map((t) => ['good', t])];
+      for (const [kind, o] of list) {
+        const id = `${kind === 'odd' ? 'o' : 't'}${o.id}`; const sig = kind === 'odd' ? 'o' : JSON.stringify(o.darts.map((d) => [d.key, d.truth])); if (done[id] === sig) continue; if (kind === 'good' && !done[id] && (done.good || 0) >= 15) continue;
+        const fr = [...new Set(kind === 'odd' ? [o.image, o.ref] : o.darts.flatMap((d) => [d.before, d.after]))].filter(Boolean);
+        for (const f of fr) { if (done[`f${f}`]) continue; const blob = await db.getFrame(f); if (!blob) continue; if ((await onSend('oche_cam_frame', { p_id: f, p_jpg: await b64(blob) })) === 'full') { note('base pleine, images gardées ici'); return true; } done[`f${f}`] = 1; }
+        if ((await onSend('oche_cam_report', { p_id: id, p_kind: kind === 'odd' ? 'odd' : 'turn', p_data: { ...o, video: [video.videoWidth, video.videoHeight], ua: navigator.userAgent } })) === 'full') return true;
+        if (kind === 'good' && !done[id]) done.good = (done.good || 0) + 1; done[id] = sig; const k = Object.keys(done); if (k.length > 900) for (const x of k.slice(0, 300)) if (x !== 'good') delete done[x]; ls.set('sent', done);
+      }
+    } catch (e) { ok = false; note(`envoi reporté ${e.message}`); } 
+    if (!ok) later(45000); return ok;
+  }
   const session = {
+    share(v) { if (v === share) return; share = v; if (v) later(3000); }, flush,
     async start() { await openCamera(); awake(); search(); },
     cmd(m) { if (m.c === 'hi') { pub(); if (G.phase === 'play' && work.width) boardImage(); else if (G.phase === 'check') showCheck(); } else if (m.c === 'ok' && G.phase === 'check') play(); else if (m.c === 'turn20') turn20(); else if (m.c === 'search' && stream) search(); else if (m.c === 'truth') truth(m.id, m.hit); else if (m.c === 'next') next(); else if (m.c === 'hits') turnTruth(m.hits, m.redo); else if (m.c === 'missed' && G.phase === 'play') { oddAt = 0; odd('fléchette non vue', { hit: m.hit }); } },
     pub, errors, errorsZip,
-    close() { G.closed = true; run++; clearInterval(guard); document.removeEventListener('visibilitychange', onVis); lock?.release?.().catch(() => {}); stream?.getTracks().forEach((t) => t.stop()); stream = null; wk.terminate(); },
+    close() { G.closed = true; clearTimeout(again); run++; clearInterval(guard); document.removeEventListener('visibilitychange', onVis); lock?.release?.().catch(() => {}); stream?.getTracks().forEach((t) => t.stop()); stream = null; wk.terminate(); },
   };
   return session;
 }

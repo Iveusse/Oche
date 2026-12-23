@@ -1,4 +1,5 @@
-import { camBeta, setCamBeta } from '../camera/link.js';
+import { camBeta, camShare, setCamBeta, setCamShare } from '../camera/link.js';
+import { remote } from '../camera/remote.js';
 import { drinksOn, setDrinksOn } from '../lib/hidden.js';
 import React, { useState } from 'react';
 import { Sheet, Switch } from '../components/ui.jsx';
@@ -49,6 +50,7 @@ export function SettingsSheet({ onClose, onProfile, demo, onDemo, players = [], 
   const [voice, setVoice] = useState(voiceOn);
   const [trash, setTrash] = useState(trashOn);
   const [cam, setCam] = useState(camBeta);
+  const [share, setShare] = useState(camShare);
   const [taps, setTaps] = useState({ n: 0, t: 0 }); const [secret, setSecret] = useState(drinksOn());
   const tapTitle = () => {
     const now = Date.now(); const n = now - taps.t < 2500 ? taps.n + 1 : 1;
@@ -130,6 +132,15 @@ export function SettingsSheet({ onClose, onProfile, demo, onDemo, players = [], 
         </div>
         <Switch on={cam} onChange={(v) => { setCam(v); setCamBeta(v); }} label="Score à la caméra (bêta)" />
       </div>
+      {cam && (
+        <div className="between panel" style={{ background: 'var(--card)', flexDirection: 'row', alignItems: 'center' }}>
+          <div className="grow">
+            <div style={{ fontWeight: 700 }}>Envoyer les images des erreurs</div>
+            <div className="small muted" style={{ lineHeight: 1.4 }}>Pour améliorer la caméra. On y voit ta cible et ce qu'il y a autour. Gardées 30 jours au plus dans la base privée d'Oche, invisibles depuis l'appli.</div>
+          </div>
+          <Switch on={share} onChange={(v) => { setShare(v); setCamShare(v); remote.share(); }} label="Envoyer les images des erreurs" />
+        </div>
+      )}
 
       <button className="btn btn-ghost" onClick={() => { onClose(); onProfile(); }}>Changer de profil</button>
       <div className="small muted" style={{ textAlign: 'center' }}>Les réglages sont gardés sur ce téléphone.</div>

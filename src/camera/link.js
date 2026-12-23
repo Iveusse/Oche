@@ -2,8 +2,12 @@
 // Rien n'est enregistré en base. Le nom du canal est un secret de 20 caractères, donné par le QR code.
 import { sb } from '../lib/api.js';
 import { load, save } from '../lib/store.js';
+import { isQlikTeam } from '../lib/theme.js';
 
 export const camBeta = () => load('camBeta', false) === true;
+// envoi automatique des images des erreurs : d'office pour l'équipe d'Yves, sur demande pour les autres
+export const camShare = () => load('camShare', null) ?? isQlikTeam();
+export const setCamShare = (v) => save('camShare', v);
 export const setCamBeta = (v) => save('camBeta', v);
 
 const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';

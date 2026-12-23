@@ -1,11 +1,14 @@
 // Côté téléphone en main : garde la liaison ouverte d'un leg et d'une partie à l'autre.
 import { useSyncExternalStore } from 'react';
 import { load, save } from '../lib/store.js';
-import { newRoom, openLink, validRoom } from './link.js';
+import { camClose, camOpen } from '../lib/api.js';
+import { camShare, newRoom, openLink, validRoom } from './link.js';
 
 // phase : off (personne) | hello (page ouverte, caméra pas encore lancée) | search | check | play
 const EMPTY = { room: null, up: false, seen: 0, online: false, phase: 'off', status: '', info: null, turn: null, visits: null, tally: null, img: null };
 let S = EMPTY; let link = null; let timer = null; const subs = new Set();
+let allowed = false; // la base accepte les images de cette liaison
+async function allow() { const want = camShare(); try { if (want) await camOpen(S.room); else if (load('camRoomOpen', false)) await camClose(S.room); save('camRoomOpen', want); allowed = want; } catch { allowed = false; } }
 const set = (p) => { S = { ...S, ...p }; for (const f of subs) f(); };
 
 function onMsg(m) {
@@ -20,9 +23,10 @@ export const remote = {
     if (link) return;
     let room = load('camRoom', null); if (!validRoom(room)) { room = newRoom(); save('camRoom', room); }
     set({ ...EMPTY, room });
-    link = openLink(room, 'main', onMsg, (up) => { set({ up }); if (up) remote.cmd('hi'); });
-    timer = setInterval(() => { if (S.online && Date.now() - S.seen > 9000) set({ online: false }); else if (S.up) remote.cmd(S.online ? 'ping' : 'hi'); }, 3000);
+    link = openLink(room, 'main', onMsg, (up) => { set({ up }); if (up) { remote.cmd('hi', { share: allowed }); allow().then(() => remote.cmd('hi', { share: allowed })); } });
+    timer = setInterval(() => { if (S.online && Date.now() - S.seen > 9000) set({ online: false }); else if (S.up) remote.cmd(S.online ? 'ping' : 'hi', { share: allowed }); }, 3000);
   },
+  share() { if (link) allow().then(() => remote.cmd('ping', { share: allowed })); },
   // nouveau QR : l'ancien téléphone caméra n'est plus relié
   reset() { remote.cmd('stop'); remote.stop(); save('camRoom', null); remote.start(); },
   // la caméra observe pendant qu'on saisit à la main

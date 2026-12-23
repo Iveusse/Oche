@@ -114,4 +114,5 @@ et Playwright ; ils simulent Supabase, donc ne touchent pas à vos vraies donné
 - `src/camera/CamPlay.jsx` : saisie « Caméra » dans `Play.jsx`.
 - Deux façons de l'utiliser. **Observation** (par défaut en bêta) : on saisit avec Cible ou Boutons, chaque tour saisi part vers la caméra comme corrigé (`compare.js`), et la partie ne dépend pas d'elle. **Auto** : la caméra compte toute seule.
 - Une fléchette lue par la caméra porte `cam` (identifiant), et `doubt`, `auto` (raté ajouté d'office) ou `fixed` (corrigée).
+- Envoi des erreurs : `supabase/004_camera.sql` (tables `cam_rooms`, `cam_frames`, `cam_reports`, écriture seule par les fonctions `oche_cam_*`, 30 jours et 150 Mo au plus). Activé d'office pour l'équipe Qlik, à activer dans les Réglages pour les autres.
 - Parcours à deux téléphones simulés : `scripts/visual/camera-check.mjs`.
