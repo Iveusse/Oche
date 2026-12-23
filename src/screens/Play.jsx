@@ -636,8 +636,11 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
       {game.mode === 'cricket' && <CricketPanel r={r} players={byId} thrower={thrower} />}
       {training && <div className="between"><span className="h3">{byId[r.ps[0].id]?.name}</span><span className="small muted">{MODE_LABEL[game.mode]}</span></div>}
 
-      {coMode && (checkout ? (slim ? <div className="co-cam"><CheckoutBar {...checkout} /><CamStrip cam={cam} mini /></div> : <CheckoutBar {...checkout} />) : (
-        <div className={`checkout-bar off ${slim ? 'slim-off' : ''}`}>
+      {/* caméra + pavé : une seule ligne, toujours là et de hauteur fixe, pour que rien ne saute quand un finish apparaît */}
+      {coMode && (slim ? (
+        <div className="co-cam">{checkout ? <><CheckoutBar {...checkout} /><CamStrip cam={cam} mini /></> : <CamStrip cam={cam} />}</div>
+      ) : checkout ? <CheckoutBar {...checkout} /> : (
+        <div className="checkout-bar off">
           <span className="lbl">Finish</span>
           <span className="small" style={{ color: 'var(--muted)' }}>{coIdle}</span>
         </div>
@@ -655,7 +658,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
       {(PAD_MODES.includes(game.mode) || camBeta()) && (
         <Seg options={[['board', 'Cible'], ...(PAD_MODES.includes(game.mode) ? [['buttons', 'Boutons']] : []), ...(game.mode === 'shanghai' ? [['pad', 'Clavier']] : []), ...(camBeta() ? [['cam', 'Auto']] : [])]} value={input} onChange={setInput} />
       )}
-      {!camOn && camBeta() && !(slim && coMode && checkout) && <CamStrip cam={cam} />}
+      {!camOn && camBeta() && !(slim && coMode) && <CamStrip cam={cam} />}
       {camOn ? (
         <CamPanel cam={cam} next={r.over || r.awaiting ? null : byId[r.ps[r.cur].id]?.name} solo={r.ps.length === 1} />
       ) : buttons && ATC_MODE ? (
