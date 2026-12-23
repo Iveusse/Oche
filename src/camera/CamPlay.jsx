@@ -8,9 +8,9 @@ import { dartWords } from '../lib/voice.js';
 import { useWakeLock } from '../lib/playclock.js';
 import { camUrl, remote, useRemote } from './remote.js';
 import { nextAction, replaceDart } from './reconcile.js';
-import { isOk } from './compare.js';
+import { isOk, unknown } from './compare.js';
 
-export function useCamera({ on, obs = false, legKey }) {
+export function useCamera({ on, obs = false, legKey, loose = false }) {
   const S = useRemote(); const mem = useRef({ map: null, applied: new Set(), visits: null }); const ctx = useRef(null);
   const [pick, setPick] = useState(null); const [asked, setAsked] = useState(false);
   const [view, setView] = useState(null); // observation : null | 'sheet' | 'setup'
@@ -20,7 +20,7 @@ export function useCamera({ on, obs = false, legKey }) {
   const typed = useRef({ leg: null, len: 0, max: 0 });
   useEffect(() => {
     const c = ctx.current; if (!c) return; const T = typed.current; const n = c.r.turns.length; if (T.leg !== legKey) { typed.current = { leg: legKey, len: n, max: n }; return; }
-    if (n > T.len && obs && S.phase === 'play' && S.online) { const t = c.r.turns[n - 1]; if (!t.darts.some((d) => d.cam)) remote.cmd('hits', { hits: t.darts.map((d) => ({ seg: d.seg, mult: d.mult })), redo: n <= T.max }); }
+    if (n > T.len && obs && S.phase === 'play' && S.online) { const t = c.r.turns[n - 1]; if (!t.darts.some((d) => d.cam)) remote.cmd('hits', { hits: t.darts.map((d) => (loose && !d.mult ? { any: true } : { seg: d.seg, mult: d.mult })), redo: n <= T.max }); }
     T.len = n; T.max = Math.max(T.max, n);
   });
   // au moment où on passe en caméra, ce qu'elle a déjà lu ne compte pas
@@ -171,7 +171,7 @@ export function CamStrip({ cam }) {
   else if (!play) main = S.online ? 'Calibrer la caméra' : 'Relier la caméra';
   else if (!ok) main = 'Caméra perdue, la partie continue';
   else if (S.status && S.status !== 'Prêt') main = S.status;
-  else if (cmp?.length) main = <span className="cam-cmp">{cmp.map((c, i) => <span key={i} className={isOk(c) ? 'ok' : 'ko'}>{c.got ? (c.got.mult ? dartLabel(c.got) : 'Hors') : 'Pas vue'} {isOk(c) ? '✓' : `✗ ${c.got ? (c.truth ? (c.truth.mult ? dartLabel(c.truth) : 'raté') : 'fantôme') : dartLabel(c.truth)}`}</span>)}</span>;
+  else if (cmp?.length) main = <span className="cam-cmp">{cmp.map((c, i) => <span key={i} className={unknown(c) ? '' : isOk(c) ? 'ok' : 'ko'}>{c.got ? (c.got.mult ? dartLabel(c.got) : 'Hors') : 'Pas vue'} {unknown(c) ? '' : isOk(c) ? '✓' : `✗ ${c.got ? (c.truth ? (c.truth.mult ? dartLabel(c.truth) : 'raté') : 'fantôme') : dartLabel(c.truth)}`}</span>)}</span>;
   else if (t && t.darts.length && !t.cleared) main = `Lu : ${t.darts.map((d) => (d.mult ? dartLabel(d) : 'Hors')).join(' · ')}`;
   else main = 'J\'observe';
   return (

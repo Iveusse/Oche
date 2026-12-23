@@ -3,7 +3,7 @@ import { detect, detectAll, register, makeBase, makeRoi, makeCal } from './engin
 let base = null; let cal = null; let roi = null; let occ = null; let last = null; const im = new Map();
 const plausible = (r) => r.kind === 'dart' && r.len3 >= 75 && r.len3 <= 260 && r.dev < 1;
 const ops = {
-  base({ id, img, c }) { cal = makeCal(c.H, c.k, c.cam); roi = makeRoi(cal, img.w, img.h); base = makeBase(img, cal); occ = null; im.clear(); im.set(id, img); return {}; },
+  base({ id, img, c }) { cal = makeCal(c.H, c.k, c.cam, c.rings); roi = makeRoi(cal, img.w, img.h); base = makeBase(img, cal); occ = null; im.clear(); im.set(id, img); return {}; },
   load({ id, img }) { const r = register(base, img); if (r.ok) im.set(id, r.img); return { ok: r.ok, move: r.move, good: r.good }; },
   detect({ a, b, tipRatio, useOcc }) { const r = detect(im.get(a), im.get(b), cal, { roi, tipRatio, occ: useOcc ? occ : null }); last = r.mask; const { mask, ...o } = r; if (o.kind === 'dart' && !plausible(o)) return { kind: 'none', area: o.area, odd: true }; return o; },
   darts({ a, b, tipRatio, max }) { const { first, more } = detectAll(im.get(a), im.get(b), cal, { roi, tipRatio, occ }, max); last = first.mask; const strip = ({ mask, ...o }) => o; const f = strip(first); if (f.kind === 'dart' && !plausible(f)) return { kind: 'none', area: f.area, odd: true }; return { ...f, more: more.map(strip) }; },

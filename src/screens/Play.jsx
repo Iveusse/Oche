@@ -400,7 +400,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   // partie finie : plus de pourcentage (les valeurs gardées en mémoire seraient périmées)
   const chancesAll = r.over ? null : (x01Chances || chancesShown || (LIVE_MODES.includes(game.mode) ? liveShown : null));
 
-  const camHook = useCamera({ on: input === 'cam' && !leg.done, obs: input !== 'cam' && camBeta() && !leg.done, legKey: legs.length });
+  const camHook = useCamera({ on: input === 'cam' && !leg.done, obs: input !== 'cam' && camBeta() && !leg.done, legKey: legs.length, loose: input !== 'board' && !['x01', 'countup', 'train-checkout'].includes(game.mode) });
   if (leg.done) {
     return training
       ? <TrainingEnd game={game} r={r} records={records} onEnd={onEnd} onReplay={onReplay} />

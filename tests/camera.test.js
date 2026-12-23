@@ -40,5 +40,9 @@ describe('caméra : comparaison avec la saisie', () => {
   const h = (seg, mult = 1) => ({ seg, mult }); const d = (id, got, near = []) => ({ id, got, near });
   it('même volée dans un autre ordre : tout est juste', () => { expect(score(compare([d('1', h(5)), d('2', h(20, 3))], [h(20, 3), h(5), h(0, 0)]))).toEqual({ n: 2, ok: 2 }); });
   it('associe une erreur à la zone voisine', () => { const c = compare([d('1', h(1), [h(20)]), d('2', h(7))], [h(20), h(7), h(3)]); expect(c[0].truth).toEqual(h(20)); expect(c[2]).toEqual({ got: null, truth: h(3) }); });
-  it('repère un fantôme', () => { expect(compare([d('1', h(12)), d('2', h(9))], [h(9), h(0, 0), h(0, 0)]).find((c) => c.id === '1').truth).toBe(null); });
+  it('« Raté » au Shanghai : ailleurs dans la cible, ni juste ni faux', () => {
+    const c = compare([d('1', h(3)), d('2', h(19)), d('3', h(7))], [h(3), { any: true }, { any: true }]); expect(score(c)).toEqual({ n: 1, ok: 1 }); expect(c.some((x) => x.truth === null)).toBe(false);
+  });
+  it('vrai hors cible au 501 : une fléchette lue dans la cible est une erreur, pas un fantôme', () => { expect(compare([d('1', h(3))], [h(0, 0)])[0].truth).toEqual(h(0, 0)); });
+  it('repère un fantôme', () => { expect(compare([d('1', h(12)), d('2', h(9))], [h(9)]).find((c) => c.id === '1').truth).toBe(null); });
 });

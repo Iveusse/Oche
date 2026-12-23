@@ -5,12 +5,13 @@ import { findBoard } from './finder.js';
 import { compare, score } from './compare.js';
 import * as db from './store.js';
 
+const ENGINE = 2; // à augmenter quand la lecture change : on n'envoie que les erreurs du moteur actuel
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const canvas = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d', { willReadFrequently: true })]; };
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(`oche.cam.${k}`)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(`oche.cam.${k}`, JSON.stringify(v)); } catch { /* tant pis */ } } };
 
 export function createSession(video, { onState, onImage }) {
-  const G = { phase: 'off', status: '', info: null, turn: null, n: 0, visits: 0, visit: false, pending: null, tally: ls.get('tally', { n: 0, ok: 0 }), ratios: ls.get('ratios', []), log: [], closed: false, high: ls.get('high', true) };
+  const G = { phase: 'off', status: '', info: null, turn: null, n: 0, visits: 0, visit: false, pending: null, tally: ls.get('tally2', { n: 0, ok: 0 }), ratios: ls.get('ratios', []), log: [], closed: false, high: ls.get('high', true) };
   const [work, wg] = canvas(); const [tiny, tg] = canvas(); const [fc, fg] = canvas(); const [out, og] = canvas();
   let stream = null; let lock = null; let run = 0; let reopening = false;
   // ---------- calcul dans un worker ----------
@@ -107,7 +108,7 @@ export function createSession(video, { onState, onImage }) {
   async function play() {
     const f = G.fit; if (!f) return; const me = ++run; G.cal = f.cal; G.crop = f.crop; G.turn = null; G.phase = 'play'; G.info = null; G.shot = null; say('Je regarde la cible vide…'); pub();
     const w = 200; const h = Math.round((w * G.crop.h) / G.crop.w); const k = G.crop.ow / w; G.zone = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [X, Y] = unproject(G.cal, x * k, y * k); G.zone[y * w + x] = X * X + Y * Y < 205 * 205 ? 1 : 0; }
-    await ask('base', { id: 0, img: { ...f.img, data: new Uint8ClampedArray(f.img.data) }, c: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam } }); if (me !== run) return; let id = 0;
+    await ask('base', { id: 0, img: { ...f.img, data: new Uint8ClampedArray(f.img.data) }, c: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam, rings: G.cal.rings } }); if (me !== run) return; let id = 0;
     for (let i = 0; !id; i++) { const c = await take(); if (me !== run) return; if (c.ok) { const d = await ask('detect', { a: 0, b: c.id }); if (me !== run) return; if (d.area < 160 || (i > 14 && d.kind === 'none')) { id = c.id; break; } } if (i > 1) say('Dégage la cible, je prends l\'image de départ'); await sleep(400); }
     G.empty = G.ref = id; G.prev = null; G.state = 'jeu'; G.calm = 0; G.lost = 0; G.dirty = false; say('Prêt'); boardImage(); tick(me);
   }
@@ -165,9 +166,9 @@ export function createSession(video, { onState, onImage }) {
   }
 
   // ---------- la volée saisie à la main sur l'autre téléphone sert de corrigé ----------
-  const tallyUp = (cmp, k) => { const c = score(cmp); G.tally = { n: G.tally.n + k * c.n, ok: G.tally.ok + k * c.ok }; ls.set('tally', G.tally); };
+  const tallyUp = (cmp, k) => { const c = score(cmp); G.tally = { n: G.tally.n + k * c.n, ok: G.tally.ok + k * c.ok }; ls.set('tally2', G.tally); };
   function settle(t) {
-    if (t.hits) { t.cmp = compare([...t.darts, ...t.ghosts].map((d) => ({ id: d.id, got: d.got, near: d.near })), t.hits); if (t.cleared) { if (t.counted) tallyUp(t.counted, -1); t.counted = t.cmp; tallyUp(t.cmp, 1); note(`corrigé : ${t.cmp.map((c) => `${c.got ? label(c.got) : 'pas vue'}/${c.truth ? label(c.truth) : 'fantôme'}`).join(' ')}`); } }
+    if (t.hits) { t.cmp = compare([...t.darts, ...t.ghosts].map((d) => ({ id: d.id, got: d.got, near: d.near })), t.hits); if (t.cleared) { if (t.counted) tallyUp(t.counted, -1); t.counted = t.cmp; tallyUp(t.cmp, 1); note(`corrigé : ${t.cmp.map((c) => `${c.got ? label(c.got) : 'pas vue'}/${c.truth ? (c.truth.any ? 'ailleurs' : label(c.truth)) : 'fantôme'}`).join(' ')}`); } }
     return record(t);
   }
   function turnTruth(hits, redo) {
@@ -180,22 +181,23 @@ export function createSession(video, { onState, onImage }) {
   // ---------- images gardées sur ce téléphone, pour améliorer la lecture ----------
   const saved = new Map(); const jpg = (c) => new Promise((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error('jpeg'))), 'image/jpeg', 0.92));
   async function saveIm(k) { if (!saved.has(k)) { const { img } = await ask('get', { id: k }); if (!img) throw new Error('image'); const [c, g] = canvas(); c.width = img.w; c.height = img.h; g.putImageData(new ImageData(img.data, img.w, img.h), 0, 0); const id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`; await db.putFrame(id, await jpg(c)); saved.set(k, id); } return saved.get(k); }
-  const wrong = (d) => !same(d.got, d.truth);
+  const wrong = (d) => !d.truth?.any && !same(d.got, d.truth);
   async function record(t) {
     const all = [...t.darts, ...t.ghosts]; if (!all.length) return; const by = t.cmp && new Map(t.cmp.filter((c) => c.id).map((c) => [c.id, c.truth])); const missed = (t.cmp || []).filter((c) => !c.got);
-    const prevSave = t.saving; t.saving = (async () => { try { await prevSave; const darts = []; for (const d of all) darts.push({ key: d.id, before: await saveIm(d.before), after: await saveIm(d.after), got: d.got, truth: by ? by.get(d.id) ?? null : t.fix?.[d.id] !== undefined ? t.fix[d.id] : d.hit, xy: d.xy, sure: d.sure, guessed: !!d.guessed, ratio: d.ratio }); for (const c of missed) darts.push({ key: 'missed', before: darts[0].before, after: darts[darts.length - 1].after, got: null, truth: c.truth }); t.rec = { id: t.rec?.id || Date.now(), w: G.crop.ow, h: G.crop.oh, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam }, checked: !!t.hits, done: !!t.cleared, darts }; if (t.fix && !by) for (const d of darts) if (t.fix[d.key] !== undefined) d.truth = t.fix[d.key]; await db.putTurn(t.rec); if (t.cleared) db.prune((x) => x.darts.some(wrong)).catch(() => {}); } catch (e) { note(`volée non gardée ${e.message}`); } })();
+    const prevSave = t.saving; t.saving = (async () => { try { await prevSave; const darts = []; for (const d of all) darts.push({ key: d.id, before: await saveIm(d.before), after: await saveIm(d.after), got: d.got, truth: by ? by.get(d.id) ?? null : t.fix?.[d.id] !== undefined ? t.fix[d.id] : d.hit, xy: d.xy, sure: d.sure, guessed: !!d.guessed, ratio: d.ratio }); for (const c of missed) darts.push({ key: 'missed', before: darts[0].before, after: darts[darts.length - 1].after, got: null, truth: c.truth }); t.rec = { id: t.rec?.id || Date.now(), w: G.crop.ow, h: G.crop.oh, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam, rings: G.cal.rings }, engine: ENGINE, checked: !!t.hits, done: !!t.cleared, darts }; if (t.fix && !by) for (const d of darts) if (t.fix[d.key] !== undefined) d.truth = t.fix[d.key]; await db.putTurn(t.rec); if (t.cleared) db.prune((x) => x.darts.some(wrong)).catch(() => {}); } catch (e) { note(`volée non gardée ${e.message}`); } })();
   }
-  let oddAt = 0; async function odd(kind, extra) { if (Date.now() - oddAt < 4000 || !work.width) return; oddAt = Date.now(); try { const id = Date.now(); const image = `souci_${id.toString(36)}`; await db.putFrame(image, await jpg(work)); const ref = await saveIm(G.ref).catch(() => null); await db.putOdd({ id, kind, image, ref, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam }, w: work.width, h: work.height, ...extra, log: G.log.slice(-8) }); } catch { /* tant pis */ } }
+  let oddAt = 0; async function odd(kind, extra) { if (Date.now() - oddAt < 4000 || !work.width) return; oddAt = Date.now(); try { const id = Date.now(); const image = `souci_${id.toString(36)}`; await db.putFrame(image, await jpg(work)); const ref = await saveIm(G.ref).catch(() => null); await db.putOdd({ id, kind, image, ref, cal: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam, rings: G.cal.rings }, engine: ENGINE, w: work.width, h: work.height, ...extra, log: G.log.slice(-8) }); } catch { /* tant pis */ } }
   // le vrai score, corrigé sur l'autre téléphone (hit = null : il n'y avait pas de fléchette)
   async function truth(id, hit) {
     const t = G.turn; if (!t) return; t.fix = { ...(t.fix || {}), [id]: hit }; const i = t.darts.findIndex((d) => d.id === id);
     if (i >= 0) { if (hit) t.darts[i].hit = hit; else { const [d] = t.darts.splice(i, 1); t.ghosts.push(d); if (!t.darts.length && !t.cleared) { G.empty = G.ref; ask('clear'); t.cleared = true; record(t); } } pub(); }
     if (t.saving) { await t.saving; if (t.rec) { const d = t.rec.darts.find((q) => q.key === id); if (d) { d.truth = hit; db.putTurn(t.rec).catch(() => {}); } } }
   }
-  async function errors() { const all = await db.allTurns(); return { bad: all.filter((t) => t.darts.some(wrong)), inc: await db.allOdd(), all }; }
+  async function errors() { const all = (await db.allTurns()).filter((t) => t.engine === ENGINE); return { bad: all.filter((t) => t.darts.some(wrong)), good: all.filter((t) => t.checked && !t.darts.some(wrong)).slice(-10), inc: (await db.allOdd()).filter((o) => o.engine === ENGINE), all }; }
   async function errorsZip() {
-    const { bad, inc, all } = await errors(); const idsF = [...new Set([...bad.flatMap((t) => t.darts.flatMap((d) => [d.before, d.after])), ...inc.flatMap((o) => [o.image, o.ref])].filter(Boolean))]; const n = all.reduce((a, t) => a + t.darts.length, 0); const ko = all.reduce((a, t) => a + t.darts.filter(wrong).length, 0);
-    const files = [{ name: 'resultats.json', blob: new Blob([JSON.stringify({ version: 'oche-2', bilan: { ...G.tally, gardees: n, fausses: ko }, ua: navigator.userAgent, video: [video.videoWidth, video.videoHeight], turns: bad, incidents: inc, log: G.log })]) }]; for (const id of idsF) { const f = await db.getFrame(id); if (f) files.push({ name: `${id}.jpg`, blob: f }); }
+    const e = await errors(); const { inc, all } = e; const bad = [...e.bad, ...e.good]; // quelques volées justes aussi, pour vérifier qu'un réglage ne les casse pas
+    const idsF = [...new Set([...bad.flatMap((t) => t.darts.flatMap((d) => [d.before, d.after])), ...inc.flatMap((o) => [o.image, o.ref])].filter(Boolean))]; const n = all.reduce((a, t) => a + t.darts.length, 0); const ko = all.reduce((a, t) => a + t.darts.filter(wrong).length, 0);
+    const files = [{ name: 'resultats.json', blob: new Blob([JSON.stringify({ version: 'oche-3', bilan: { ...G.tally, gardees: n, fausses: ko }, ua: navigator.userAgent, video: [video.videoWidth, video.videoHeight], turns: bad, incidents: inc, log: G.log })]) }]; for (const id of idsF) { const f = await db.getFrame(id); if (f) files.push({ name: `${id}.jpg`, blob: f }); }
     return new File([await db.zip(files)], 'oche-camera-erreurs.zip', { type: 'application/zip' });
   }
 
