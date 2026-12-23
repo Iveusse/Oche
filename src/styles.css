@@ -622,3 +622,36 @@ html.playing body { position: fixed; inset: 0; width: 100%; }
 .gd-tot { color: var(--muted); font-variant-numeric: tabular-nums; }
 .gd-sum { border-top: 1px solid var(--wire); padding-top: 6px; }
 .gd-sum b { font-size: 18px; }
+
+/* ---------- caméra (bêta) ---------- */
+.cam-slot { flex-direction: column; gap: 8px; container-type: normal; }
+.cam-view { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; border-radius: 16px; overflow: hidden; background: var(--panel); display: flex; align-items: center; justify-content: center; }
+.cam-view svg { width: 100%; height: 100%; display: block; }
+.cam-pill { position: absolute; left: 8px; top: 8px; display: flex; align-items: center; gap: 7px; background: var(--bg); color: var(--text); border-radius: 99px; padding: 5px 11px; font-size: 13px; font-weight: 700; }
+.cam-pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--good); }
+.cam-pill.low { top: auto; bottom: 8px; }
+.cam-pill.bad i { background: var(--bad); }
+.cam-pill.flat { position: static; align-self: center; background: none; font-size: 16px; }
+.cam-msg { width: 100%; background: var(--accent-bg); border: 1px solid var(--accent); border-radius: 12px; padding: 9px 12px; text-align: center; font-weight: 700; color: var(--text); }
+.cam-msg.warn { background: var(--card); border-color: #ffc24b; }
+.cam-msg.ask { display: flex; flex-direction: column; gap: 8px; }
+.cam-msg.ask .btn { height: 46px; font-size: 14px; padding: 0 8px; }
+.dart-box.cam { color: var(--text); }
+.dart-box.cam.doubt { border: 2px solid #ffc24b; }
+.dart-box.cam.doubt .b { color: var(--text); font-weight: 700; }
+.cam-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
+.cam-opts .btn { padding: 0 8px; }
+.cam-zoom { width: 100%; border-radius: 16px; display: block; }
+.cam-board { width: min(100%, 46dvh); align-self: center; }
+.play .sheet .cam-board, .play .sheet .cam-board * { touch-action: none; }
+.cam-setup { position: fixed; inset: 0; z-index: 40; background: var(--bg); overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 16px; padding: calc(12px + var(--safe-top)) 16px calc(20px + var(--safe-bottom)); max-width: 520px; margin: 0 auto; }
+.cam-setup .cam-view { flex: none; height: min(38dvh, 340px); }
+.cam-setup > * { flex-shrink: 0; }
+.cam-beta { background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 800; border-radius: 6px; padding: 3px 8px; }
+.cam-qr { width: min(58vw, 230px); align-self: center; border-radius: 16px; }
+.cam-steps { margin: 0; padding-left: 34px; list-style: decimal; line-height: 1.4; display: grid; gap: 10px; }
+.cam-steps li::marker { color: var(--accent); font-weight: 800; }
+.cam-page { min-height: 100dvh; max-width: 520px; margin: 0 auto; padding: calc(24px + var(--safe-top)) 18px calc(20px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 18px; font-size: 16px; }
+.cam-page video { width: 100%; max-height: 48dvh; object-fit: contain; border-radius: 16px; background: #000; }
+.cam-page video.off { position: absolute; width: 2px; height: 2px; opacity: 0.01; }
+.cam-dim { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.93); color: #8a97ad; font-size: 16px; line-height: 1.5; }

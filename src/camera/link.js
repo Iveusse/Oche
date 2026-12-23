@@ -1,0 +1,30 @@
+// Lien entre le téléphone en main et le téléphone caméra : un canal Supabase Realtime (broadcast).
+// Rien n'est enregistré en base. Le nom du canal est un secret de 20 caractères, donné par le QR code.
+import { sb } from '../lib/api.js';
+import { load, save } from '../lib/store.js';
+
+export const camBeta = () => load('camBeta', false) === true;
+export const setCamBeta = (v) => save('camBeta', v);
+
+const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';
+export const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => ALPHA[b % ALPHA.length]).join('');
+export const validRoom = (r) => /^[a-z0-9]{20}$/.test(r || '');
+
+// onMsg reçoit les messages de l'autre téléphone, onUp dit si le canal est ouvert
+export function openLink(room, me, onMsg, onUp = () => {}) {
+  let up = false; let closed = false; let ch = null; let retry = null;
+  const connect = () => {
+    if (closed) return;
+    ch = sb.channel(`oche-cam-${room}`, { config: { broadcast: { self: false } } });
+    ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload && payload.from !== me) onMsg(payload); });
+    ch.subscribe((status) => {
+      up = status === 'SUBSCRIBED'; if (!closed) onUp(up);
+      if (!up && !closed && !retry) retry = setTimeout(() => { retry = null; const old = ch; ch = null; if (old) sb.removeChannel(old); connect(); }, 2500);
+    });
+  };
+  connect();
+  return {
+    send(msg) { if (up && ch) ch.send({ type: 'broadcast', event: 'm', payload: { ...msg, from: me } }); return up; },
+    close() { closed = true; clearTimeout(retry); if (ch) sb.removeChannel(ch); },
+  };
+}

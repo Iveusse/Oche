@@ -103,3 +103,14 @@ Dans le dossier **`tests/`**, un fichier par thème :
 `npm run calibrate` recalcule la rareté des succès. Les autres sont lancés à la main (`node scripts/calibration/xxx.mjs`).
 Les parcours `scripts/visual/*-check.mjs` demandent un serveur lancé (`npm run build && npm run preview -- --port 4173`)
 et Playwright ; ils simulent Supabase, donc ne touchent pas à vos vraies données.
+
+## Score à la caméra (bêta)
+
+À activer dans les Réglages, téléphone par téléphone. Un deuxième téléphone, posé sur un trépied, ouvre `/?cam=<secret>` (QR code) et lit les fléchettes ; la partie reste sur le premier.
+
+- `src/camera/session.js` : téléphone caméra (caméra, calibration, lecture). Le calcul tourne dans `worker.js` (`engine.js`, `finder.js`), porté du prototype [oche-camera](https://github.com/Iveusse/oche-camera), où se trouvent aussi le simulateur d'images et les mesures de précision.
+- `src/camera/link.js`, `remote.js` : liaison par Supabase Realtime (broadcast). Rien n'est écrit en base. Images limitées à 230 Ko par message.
+- `src/camera/reconcile.js` : règles entre volée vue et tour de jeu (testées dans `tests/camera.test.js`).
+- `src/camera/CamPlay.jsx` : saisie « Caméra » dans `Play.jsx`.
+- Une fléchette lue par la caméra porte `cam` (identifiant), et `doubt`, `auto` (raté ajouté d'office) ou `fixed` (corrigée).
+- Parcours à deux téléphones simulés : `scripts/visual/camera-check.mjs`.

@@ -1,0 +1,32 @@
+// Côté téléphone en main : garde la liaison ouverte d'un leg et d'une partie à l'autre.
+import { useSyncExternalStore } from 'react';
+import { load, save } from '../lib/store.js';
+import { newRoom, openLink, validRoom } from './link.js';
+
+// phase : off (personne) | hello (page ouverte, caméra pas encore lancée) | search | check | play
+const EMPTY = { room: null, up: false, seen: 0, online: false, phase: 'off', status: '', info: null, turn: null, visits: null, img: null };
+let S = EMPTY; let link = null; let timer = null; const subs = new Set();
+const set = (p) => { S = { ...S, ...p }; for (const f of subs) f(); };
+
+function onMsg(m) {
+  if (m.t === 'state') set({ seen: Date.now(), online: true, phase: m.phase, status: m.status || '', info: m.info || null, turn: m.turn || null, visits: m.visits ?? 0 });
+  else if (m.t === 'img') set({ seen: Date.now(), online: true, img: { src: m.src, tips: m.tips || [], kind: m.kind, w: m.w, h: m.h } });
+  else if (m.t === 'bye') set({ online: false, phase: 'off', img: null, turn: null });
+}
+export const remote = {
+  get: () => S,
+  sub: (f) => { subs.add(f); return () => subs.delete(f); },
+  start() {
+    if (link) return;
+    let room = load('camRoom', null); if (!validRoom(room)) { room = newRoom(); save('camRoom', room); }
+    set({ ...EMPTY, room });
+    link = openLink(room, 'main', onMsg, (up) => { set({ up }); if (up) remote.cmd('hi'); });
+    timer = setInterval(() => { if (S.online && Date.now() - S.seen > 9000) set({ online: false }); else if (!S.online && S.up) remote.cmd('hi'); }, 3000);
+  },
+  // nouveau QR : l'ancien téléphone caméra n'est plus relié
+  reset() { remote.cmd('stop'); remote.stop(); save('camRoom', null); remote.start(); },
+  stop() { link?.close(); link = null; clearInterval(timer); set(EMPTY); },
+  cmd(c, o = {}) { return link?.send({ t: 'cmd', c, ...o }); },
+};
+export const useRemote = () => useSyncExternalStore(remote.sub, remote.get);
+export const camUrl = (room) => `${location.origin}/?cam=${room}`;

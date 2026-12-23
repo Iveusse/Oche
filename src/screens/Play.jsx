@@ -21,6 +21,8 @@ import { drinksOn, drinksOf, withDrink } from '../lib/hidden.js';
 import { liveChances, LIVE_MODES } from '../engine/livechance.js';
 import { shanghaiLive, x01Live, x01Profile } from '../engine/winprob.js';
 import { numberQuip, praiseTurn, roastTurn, roastLoss, resetRoast, trashOn, setTrashOn } from '../lib/roast.js';
+import { camBeta } from '../camera/link.js';
+import { CamPanel, CamPicker, CamSetup, useCamera } from '../camera/CamPlay.jsx';
 import { canListen, dartWords, parseSpeech, speak, startListening, voiceOn, setVoiceOn } from '../lib/voice.js';
 
 // ---------- annonces vocales ----------
@@ -288,7 +290,8 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   // Around the Clock (et ses entraînements) : on ne choisit pas le numéro, seulement « touché ou raté »
   const ATC_MODE = ['atc', 'train-atc', 'train-doubles'].includes(game.mode);
   const inputKey = game.mode === 'shanghai' ? 'shanghaiInput' : `input.${game.mode}`;
-  const [input, setInputState] = useState(() => (PAD_MODES.includes(game.mode) ? load(inputKey, 'board') : 'board'));
+  const [input, setInputState] = useState(() => { const v = load(inputKey, 'board'); return v === 'cam' ? (camBeta() ? 'cam' : 'board') : PAD_MODES.includes(game.mode) ? v : 'board'; });
+  const camOn = input === 'cam';
   const setInput = (v) => { setInputState(v); save(inputKey, v); };
   const keypad = input === 'pad' && game.mode === 'shanghai'; // Shanghai : clavier à numéros, comme au 501
   const buttons = (input === 'buttons' || keypad) && PAD_MODES.includes(game.mode);
@@ -397,6 +400,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   // partie finie : plus de pourcentage (les valeurs gardées en mémoire seraient périmées)
   const chancesAll = r.over ? null : (x01Chances || chancesShown || (LIVE_MODES.includes(game.mode) ? liveShown : null));
 
+  const camHook = useCamera({ on: input === 'cam' && !leg.done, legKey: legs.length });
   if (leg.done) {
     return training
       ? <TrainingEnd game={game} r={r} records={records} onEnd={onEnd} onReplay={onReplay} />
@@ -471,6 +475,9 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
     speak(nextSpeech(game, nl, runLeg(game.mode, game.settings, nl), byId));
     setLeg({ validated: r.turns.length });
   };
+
+  // téléphone caméra : ses fléchettes arrivent ici et passent par la même saisie que les autres
+  const cam = camHook.bind({ leg, r, blocked, addDarts, setLeg, rerun: (darts) => runLeg(game.mode, game.settings, { ...leg, darts }) });
 
   const lastTurn = r.turns[r.turns.length - 1];
   const shown = r.current || (r.awaiting ? lastTurn : null);
@@ -625,10 +632,12 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
           </div>
         </div>
       )}
-      {PAD_MODES.includes(game.mode) && (
-        <Seg options={game.mode === 'shanghai' ? [['board', 'Cible'], ['buttons', 'Boutons'], ['pad', 'Clavier']] : [['board', 'Cible'], ['buttons', 'Boutons']]} value={input} onChange={setInput} />
+      {(PAD_MODES.includes(game.mode) || camBeta()) && (
+        <Seg options={[['board', 'Cible'], ...(PAD_MODES.includes(game.mode) ? [['buttons', 'Boutons']] : []), ...(game.mode === 'shanghai' ? [['pad', 'Clavier']] : []), ...(camBeta() ? [['cam', 'Caméra']] : [])]} value={input} onChange={setInput} />
       )}
-      {buttons && ATC_MODE ? (
+      {camOn ? (
+        <CamPanel cam={cam} next={r.over || r.awaiting ? null : byId[r.ps[r.cur].id]?.name} solo={r.ps.length === 1} />
+      ) : buttons && ATC_MODE ? (
         <AtcButtons
           target={leg.targets?.[tps.pos]}
           zones={game.mode === 'train-doubles' ? ['D'] : (game.settings.zones?.length ? game.settings.zones : ['S', 'D', 'T'])}
@@ -650,7 +659,12 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
       )}
 
       <div className="turn-strip">
-        {[0, 1, 2].map((k) => {
+        {camOn ? cam.slots.map((c, k) => (
+          <button key={k} className={`dart-box cam ${c ? 'filled' : ''} ${c?.doubt ? 'doubt' : ''}`} aria-label={c ? `Fléchette ${k + 1}, ${dartLabel(c)}, corriger` : `Fléchette ${k + 1}, saisir`} disabled={!c && cam.past} onClick={() => cam.open(k)}>
+            <div className="a">{c ? (c.mult ? dartLabel(c) : 'Raté') : cam.past ? '-' : '+'}</div>
+            <div className="b">{c ? (c.doubt ? 'à vérifier' : c.fixed ? 'corrigé' : 'lu') : `Fléch. ${k + 1}`}</div>
+          </button>
+        )) : [0, 1, 2].map((k) => {
           const d = tDarts[k];
           return (
             <div key={k} className={`dart-box ${d ? 'filled' : ''}`}>
@@ -686,11 +700,15 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
           <button className={`icon-btn mic ${listening ? 'on' : ''}`} style={{ width: 56, height: 56, borderRadius: 14, border: '1px solid var(--wire)' }}
             aria-label={listening ? 'Arrêter la saisie à la voix' : 'Saisir à la voix'} aria-pressed={listening} onClick={toggleListen}><Icon.Mic /></button>
         )}
+        {camOn && <button className="btn grow" style={{ border: '1px solid var(--wire)', fontWeight: 700, fontSize: 15 }} disabled={blocked} aria-label="Ajouter une fléchette pas vue" onClick={() => cam.open('new')}>Ajouter</button>}
         {!buttons && (
-          <button className="btn grow" style={{ border: '1px dashed var(--muted)', fontWeight: 700, fontSize: 15 }} disabled={blocked} {...tap(() => hit({ seg: 0, mult: 0 }))}>Hors cible</button>
+          <button className="btn grow" style={{ border: '1px dashed var(--muted)', fontWeight: 700, fontSize: 15 }} disabled={blocked} {...tap(() => hit({ seg: 0, mult: 0 }))}>{camOn ? 'Raté' : 'Hors cible'}</button>
         )}
         {r.awaiting && <button className="btn btn-primary grow" onClick={validate}>Valider la fin</button>}
       </div>
+
+      {camOn && <CamPicker cam={cam} />}
+      {camOn && cam.setup && <CamSetup cam={cam} onQuit={() => setInput('board')} />}
 
       {finisher && !r.awaiting && (
         <DecisionSheet game={game} r={r} byId={byId} finisher={finisher}

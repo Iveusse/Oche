@@ -1,3 +1,4 @@
+import { camBeta, setCamBeta } from '../camera/link.js';
 import { drinksOn, setDrinksOn } from '../lib/hidden.js';
 import React, { useState } from 'react';
 import { Sheet, Switch } from '../components/ui.jsx';
@@ -47,6 +48,7 @@ export function SettingsSheet({ onClose, onProfile, demo, onDemo, players = [], 
   const [look, setLookState] = useState(getLook());
   const [voice, setVoice] = useState(voiceOn);
   const [trash, setTrash] = useState(trashOn);
+  const [cam, setCam] = useState(camBeta);
   const [taps, setTaps] = useState({ n: 0, t: 0 }); const [secret, setSecret] = useState(drinksOn());
   const tapTitle = () => {
     const now = Date.now(); const n = now - taps.t < 2500 ? taps.n + 1 : 1;
@@ -119,6 +121,14 @@ export function SettingsSheet({ onClose, onProfile, demo, onDemo, players = [], 
           <div className="small muted" style={{ lineHeight: 1.4 }}>Ajoute un joueur « Testeur » (joueur moyen qui progresse) et deux bots, avec 6 mois de parties simulées, pour voir les stats, l'analyse et les succès. Visible dans Stats et Classement, rien n'est enregistré.</div>
         </div>
         <Switch on={!!demo} onChange={onDemo} label="Mode démo" />
+      </div>
+
+      <div className="between panel" style={{ background: 'var(--card)', flexDirection: 'row', alignItems: 'center' }}>
+        <div className="grow">
+          <div style={{ fontWeight: 700 }}>Score à la caméra (bêta)</div>
+          <div className="small muted" style={{ lineHeight: 1.4 }}>Un deuxième téléphone sur trépied lit les fléchettes. Ajoute un choix « Caméra » pendant les parties, à côté de Cible et Boutons. Pointes acier, et ça se trompe encore.</div>
+        </div>
+        <Switch on={cam} onChange={(v) => { setCam(v); setCamBeta(v); }} label="Score à la caméra (bêta)" />
       </div>
 
       <button className="btn btn-ghost" onClick={() => { onClose(); onProfile(); }}>Changer de profil</button>

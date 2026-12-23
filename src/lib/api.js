@@ -6,7 +6,7 @@ import { load, save } from './store.js';
 export const SUPABASE_URL = 'https://yhafrtjvcziqqxadcxfk.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_cGtfZEyM8T3nkMyaTJ1vyA_88ugL7f5';
 
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
 
 // ---------- équipes enregistrées sur ce téléphone ----------
 // teams : [{ id, name, code, adminToken? }], team : id de l'équipe active
