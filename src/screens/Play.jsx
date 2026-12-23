@@ -581,7 +581,8 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   }
 
   // texte de la barre de finish quand il n'y a rien à proposer : la place reste réservée pour que l'écran ne saute pas
-  const slim = !camOn && camBeta() && buttons; // bandeau caméra + pavé : on garde des touches assez hautes
+  // finish + bandeau caméra + pavé : on resserre le reste de l'écran, pas les touches
+  const dense = coMode && !camOn && camBeta() && buttons;
   const coIdle = !coMode ? '' : game.mode === 'x01' && !tps.opened ? 'ouvre d\'abord le jeu' : tps.rem > 170 ? 'à partir de 170 restants' : '';
   const markers = tDarts.filter((d) => typeof d.x === 'number');
 
@@ -598,7 +599,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   const finisher = r.needDecision ? r.ps[r.finishedOrder[0]] : null;
 
   return (
-    <div className="play">
+    <div className={`play ${dense ? 'dense' : ''}`}>
       <TopBar
         title={modeTitle(game)} sub={modeSubtitle(game)} onBack={onExit}
         right={<button className="icon-btn" aria-label="Options" onClick={() => setMenu(true)}><Icon.More /></button>}
@@ -636,10 +637,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
       {game.mode === 'cricket' && <CricketPanel r={r} players={byId} thrower={thrower} />}
       {training && <div className="between"><span className="h3">{byId[r.ps[0].id]?.name}</span><span className="small muted">{MODE_LABEL[game.mode]}</span></div>}
 
-      {/* caméra + pavé : une seule ligne, toujours là et de hauteur fixe, pour que rien ne saute quand un finish apparaît */}
-      {coMode && (slim ? (
-        <div className="co-cam">{checkout ? <><CheckoutBar {...checkout} /><CamStrip cam={cam} mini /></> : <CamStrip cam={cam} />}</div>
-      ) : checkout ? <CheckoutBar {...checkout} /> : (
+      {coMode && (checkout ? <CheckoutBar {...checkout} /> : (
         <div className="checkout-bar off">
           <span className="lbl">Finish</span>
           <span className="small" style={{ color: 'var(--muted)' }}>{coIdle}</span>
@@ -658,7 +656,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
       {(PAD_MODES.includes(game.mode) || camBeta()) && (
         <Seg options={[['board', 'Cible'], ...(PAD_MODES.includes(game.mode) ? [['buttons', 'Boutons']] : []), ...(game.mode === 'shanghai' ? [['pad', 'Clavier']] : []), ...(camBeta() ? [['cam', 'Auto']] : [])]} value={input} onChange={setInput} />
       )}
-      {!camOn && camBeta() && !(slim && coMode) && <CamStrip cam={cam} />}
+      {!camOn && camBeta() && <CamStrip cam={cam} />}
       {camOn ? (
         <CamPanel cam={cam} next={r.over || r.awaiting ? null : byId[r.ps[r.cur].id]?.name} solo={r.ps.length === 1} />
       ) : buttons && ATC_MODE ? (

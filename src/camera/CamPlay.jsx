@@ -164,7 +164,7 @@ export function CamSetup({ cam, onQuit }) {
 }
 
 // ---------- observation : on saisit comme d'habitude, la caméra lit de son côté et se compare ----------
-export function CamStrip({ cam, mini = false }) {
+export function CamStrip({ cam }) {
   const { S, setView } = cam; const linked = remote.observing() && S.room; const ok = S.up && S.online; const play = linked && S.phase === 'play'; const t = S.turn; const cmp = t?.cmp; const y = S.tally;
   const open = () => { if (!linked) remote.observe(true); setView(play ? 'sheet' : 'setup'); };
   const img = play && S.img?.kind === 'play' ? S.img : null; let main; let sub = null;
@@ -175,7 +175,6 @@ export function CamStrip({ cam, mini = false }) {
   else if (cmp?.length) main = <span className="cam-cmp">{cmp.map((c, i) => <span key={i} className={unknown(c) ? '' : isOk(c) ? 'ok' : 'ko'}>{c.got ? (c.got.mult ? dartLabel(c.got) : 'Hors') : 'Pas vue'} {unknown(c) ? '' : isOk(c) ? '✓' : `✗ ${c.got ? (c.truth ? (c.truth.mult ? dartLabel(c.truth) : 'raté') : 'fantôme') : dartLabel(c.truth)}`}</span>)}</span>;
   else if (t && t.darts.length && !t.cleared) main = `Lu : ${t.darts.map((d) => (d.mult ? dartLabel(d) : 'Hors')).join(' · ')}`;
   else main = 'J\'observe';
-  if (mini) { const c = cmp ? score(cmp) : null; const st = play && !ok ? 'warn' : c?.n ? (c.ok === c.n ? 'good' : 'warn') : ''; return <button className={`cam-mini ${st}`} aria-label="Caméra" onClick={open}><span className="cam-thumb">{img ? <CamImage img={img} /> : <Icon.Target />}</span>{c?.n > 0 && <b>{c.ok}/{c.n}</b>}</button>; }
   return (
     <button className={`cam-strip ${play && !ok ? 'warn' : ''}`} onClick={open}>
       <span className="cam-thumb">{img ? <CamImage img={img} /> : <Icon.Target />}</span>

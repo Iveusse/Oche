@@ -6,7 +6,7 @@ export const CHANGELOG = [
   { id: 9, date: '23 décembre', title: 'La voix suit ton rythme 🗣️', items: [
     'Une nouvelle fléchette coupe l\'annonce en cours : tu n\'entends plus l\'ancienne combinaison',
     'Quand le finish n\'est plus possible, elle annonce ce qu\'il reste',
-    'Avec la caméra, l\'écran ne saute plus quand un finish s\'affiche',
+    'Avec la caméra, la ligne finish et la ligne caméra restent affichées toutes les deux, sans saut d\'écran',
   ] },
   { id: 8, date: '23 décembre', title: 'Caméra : petites corrections', items: [
     'Les images partent toutes seules à la fin de chaque leg, sans arrêter la caméra',

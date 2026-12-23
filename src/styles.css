@@ -667,7 +667,8 @@ html.playing body { position: fixed; inset: 0; width: 100%; }
 .cam-pct { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; } .cam-pct span { font-size: 12px; color: var(--muted); }
 .cam-strip { min-height: 46px; padding-top: 2px; padding-bottom: 2px; }
 .cam-thumb { width: 40px; height: 40px; }
-.co-cam { display: flex; flex: none; gap: 8px; align-items: stretch; width: 100%; height: 46px; } .co-cam > .checkout-bar { flex: 1; min-width: 0; height: 100%; }
-.co-cam > .cam-strip { min-height: 0; height: 100%; overflow: hidden; } .co-cam .cam-txt { max-height: 100%; overflow: hidden; line-height: 1.2; } .co-cam > .cam-mini { height: 100%; }
-.cam-mini { flex: none; display: flex; align-items: center; gap: 6px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 0 8px 0 2px; font-size: 13px; color: var(--text); }
-.cam-mini .cam-thumb { width: 38px; height: 38px; } .cam-mini.good { border-color: var(--good); } .cam-mini.warn { border-color: #ffc24b; }
+.play .cam-strip { height: 46px; min-height: 46px; overflow: hidden; } .cam-strip .cam-txt { max-height: 100%; overflow: hidden; line-height: 1.2; }
+.play.dense { gap: 6px; }
+.play.dense .score-card { padding-top: 4px; padding-bottom: 4px; } .play.dense .score-card .v { font-size: 26px; } .play.dense .score-card .s { line-height: 1.2; } .play.dense .last-turn { margin-top: 2px; min-height: 19px; }
+.play.dense .seg button { height: 34px; min-height: 34px; }
+.play.dense .actions .btn, .play.dense .actions .icon-btn { height: 46px !important; min-height: 46px; }
