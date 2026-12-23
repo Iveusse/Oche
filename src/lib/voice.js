@@ -23,11 +23,25 @@ export const isSpeaking = () => ('speechSynthesis' in window && window.speechSyn
 // Parle. Avec un tableau de phrases, marque une petite pause entre chacune
 // (ex. « Raté. 6 points » ... pause ... « Nico. Le 7 »).
 let seq = 0;
+let pause = null; // silence voulu entre deux phrases : l'annonce n'est pas finie
+
+// Coupe l'annonce en cours, elle est périmée dès qu'une nouvelle fléchette arrive.
+// Renvoie vrai s'il restait quelque chose à dire.
+export function stopSpeaking() {
+  if (!('speechSynthesis' in window)) return false;
+  const s = window.speechSynthesis;
+  const cut = !!(s.speaking || s.pending || pause);
+  seq += 1;
+  clearTimeout(pause); pause = null;
+  if (cut) { s.cancel(); quietUntil = Date.now() + 400; }
+  return cut;
+}
+
 export function speak(text, force = false, queue = false, gap = 700) {
   const parts = (Array.isArray(text) ? text : [text]).map((t) => (t || '').trim()).filter(Boolean);
   if (!parts.length || (!force && !voiceOn()) || !('speechSynthesis' in window)) return;
   const id = queue ? seq : ++seq;
-  if (!queue) window.speechSynthesis.cancel();
+  if (!queue) { clearTimeout(pause); pause = null; window.speechSynthesis.cancel(); }
   const say = (i) => {
     if (id !== seq || i >= parts.length) return;
     const u = new SpeechSynthesisUtterance(parts[i]);
@@ -36,7 +50,7 @@ export function speak(text, force = false, queue = false, gap = 700) {
     u.rate = 1.05;
     u.onend = () => {
       quietUntil = Date.now() + 700 + (i < parts.length - 1 ? gap : 0);
-      if (i < parts.length - 1) setTimeout(() => say(i + 1), gap);
+      if (id === seq && i < parts.length - 1) pause = setTimeout(() => { pause = null; say(i + 1); }, gap);
     };
     quietUntil = Math.max(quietUntil, Date.now()) + 400 + parts[i].length * 90;
     window.speechSynthesis.speak(u);

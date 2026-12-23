@@ -3,6 +3,10 @@ import { load, save } from './store.js';
 // Nouveautés affichées à l'ouverture. À CHAQUE mise en ligne visible : ajouter une entrée EN HAUT, avec un id + 1.
 // teamOnly: 'qlik' = visible seulement par l'équipe qui a les thèmes Qlik.
 export const CHANGELOG = [
+  { id: 9, date: '23 décembre', title: 'La voix suit ton rythme 🗣️', items: [
+    'Une nouvelle fléchette coupe l\'annonce en cours : tu n\'entends plus l\'ancienne combinaison',
+    'Quand le finish n\'est plus possible, elle annonce ce qu\'il reste',
+  ] },
   { id: 8, date: '23 décembre', title: 'Caméra : petites corrections', items: [
     'Les images partent toutes seules à la fin de chaque leg, sans arrêter la caméra',
     'Tes fléchettes restent affichées en bas quand un finish est possible',

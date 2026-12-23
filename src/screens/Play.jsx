@@ -23,7 +23,7 @@ import { shanghaiLive, x01Live, x01Profile } from '../engine/winprob.js';
 import { numberQuip, praiseTurn, roastTurn, roastLoss, resetRoast, trashOn, setTrashOn } from '../lib/roast.js';
 import { camBeta } from '../camera/link.js';
 import { CamObserve, CamPanel, CamPicker, CamSent, CamSetup, CamStrip, useCamera } from '../camera/CamPlay.jsx';
-import { canListen, dartWords, parseSpeech, speak, startListening, voiceOn, setVoiceOn } from '../lib/voice.js';
+import { canListen, dartWords, parseSpeech, speak, stopSpeaking, startListening, voiceOn, setVoiceOn } from '../lib/voice.js';
 
 // ---------- annonces vocales ----------
 function turnSpeech(mode, t, name, byId = {}) {
@@ -50,7 +50,9 @@ function turnSpeech(mode, t, name, byId = {}) {
   if (h || t.darts.some((d) => 'hit' in d)) return h ? `${h} touché${h > 1 ? 's' : ''}` : 'Rien';
   return String(sum((d) => d.pts ?? dartScore(d)));
 }
-function rerouteSpeech(game, before, after) {
+// Annonce en cours de volée, quand le joueur était sur un finish.
+// interrupted : la fléchette a coupé une annonce, il faut redire ce qui est à jour.
+export function rerouteSpeech(game, before, after, interrupted = false) {
   if (game.mode !== 'x01' && game.mode !== 'train-checkout') return null;
   const cur = before.current; const cur2 = after.current;
   if (!cur2 || cur2.bust) return null;
@@ -61,10 +63,25 @@ function rerouteSpeech(game, before, after) {
   if (game.mode === 'x01' && !psA.opened) return null;
   const routeB = psB.rem <= 170 ? suggestFinish(psB.rem, out, 3 - thrown) : null;
   if (!routeB) return null; // on n'était pas sur un finish
+  const left = 3 - cur2.darts.length;
+  const routeA = left > 0 ? suggestFinish(psA.rem, out, left) : null;
+  if (!routeA) return `Reste ${psA.rem}`; // plus de finish possible sur cette volée
   const d = cur2.darts[cur2.darts.length - 1];
-  if (d.seg === routeB[0].seg && d.mult === routeB[0].mult) return null; // fléchette conforme : rien à dire
-  const routeA = suggestFinish(psA.rem, out, 3 - cur2.darts.length);
-  return routeA ? `Reste ${psA.rem}. ${routeA.map(dartWords).join(', ')}` : null;
+  if (!interrupted && d.seg === routeB[0].seg && d.mult === routeB[0].mult) return null; // fléchette conforme : rien à dire
+  return `Reste ${psA.rem}. ${routeA.map(dartWords).join(', ')}`;
+}
+
+// Fin de volée : le restant du joueur qui était encore sur un finish avant sa dernière fléchette.
+export function missedFinishSpeech(game, before, after) {
+  if (game.mode !== 'x01' && game.mode !== 'train-checkout') return null;
+  if (after.ps.length < 2) return null; // en solo, l'annonce du tour suivant donne déjà le reste
+  const t = after.turns[after.turns.length - 1];
+  if (t.bust || t.finished) return null;
+  const out = game.mode === 'x01' ? (game.settings.out || 'single') : 'double';
+  const ps = before.ps[t.p];
+  const left = 3 - (before.current ? before.current.darts.length : 0);
+  if (ps.rem > 170 || (game.mode === 'x01' && !ps.opened) || !suggestFinish(ps.rem, out, left)) return null;
+  return `Reste ${after.ps[t.p].rem}`;
 }
 
 function nextSpeech(game, leg, r, byId) {
@@ -419,6 +436,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
     if (darts === leg.darts) return;
     const r2 = runLeg(game.mode, game.settings, { ...leg, darts });
     const patch = { darts };
+    const interrupted = stopSpeaking();
     if (!r.awaiting && r2.awaiting) {
       const t = r2.turns[r2.turns.length - 1];
       const said = turnSpeech(game.mode, t, byId[r2.ps[t.p].id]?.name || '', byId);
@@ -450,10 +468,10 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
       const roast = numberQuip(game.mode, t, tpts, game.id, firstTime) || praiseTurn(game.mode, t, who, tpts, base) || roastTurn(game.mode, t, byId[r2.ps[t.p].id]?.name || '', tpts);
       const nx = (!r3.over && !r3.needDecision) ? nextSpeech(game, nl, r3, byId) : null;
       if (!r3.over && !r3.needDecision) patch.validated = r2.turns.length;
-      speak([`${pre}${said}`, roast, ...(Array.isArray(nx) ? nx : [nx])]);
+      speak([`${pre}${said}`, missedFinishSpeech(game, r, r2), roast, ...(Array.isArray(nx) ? nx : [nx])]);
     } else {
       // finish en cours : si la fléchette n'est pas celle conseillée mais qu'on peut encore finir, on annonce la nouvelle route
-      const re = rerouteSpeech(game, r, r2);
+      const re = rerouteSpeech(game, r, r2, interrupted);
       if (word && re) speak([word, re]);
       else if (re) speak(re);
       else if (word) speak(word);
@@ -463,6 +481,7 @@ export function Play({ game, players, records, history = [], onUpdate, onLegDone
   const hit = (d, word) => { if (!blocked) addDarts([d], word); };
   const undo = () => {
     if (!leg.darts.length) return;
+    stopSpeaking();
     const darts = leg.darts.slice(0, -1);
     const r2 = runLeg(game.mode, game.settings, { ...leg, darts });
     const patch = { darts, validated: Math.min(leg.validated || 0, r2.turns.length) };
