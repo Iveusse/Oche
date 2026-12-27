@@ -19,11 +19,13 @@ export function openLink(room, me, onMsg, onUp = () => {}) {
   let up = false; let closed = false; let ch = null; let retry = null;
   const connect = () => {
     if (closed) return;
-    ch = sb.channel(`oche-cam-${room}`, { config: { broadcast: { self: false } } });
-    ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload && payload.from !== me) onMsg(payload); });
-    ch.subscribe((status) => {
+    const mine = sb.channel(`oche-cam-${room}`, { config: { broadcast: { self: false } } }); ch = mine;
+    mine.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload && payload.from !== me) onMsg(payload); });
+    mine.subscribe((status) => {
+      if (ch !== mine) return; // l'ancien canal qu'on ferme n'a plus son mot à dire, sinon on se reconnecte sans fin
       up = status === 'SUBSCRIBED'; if (!closed) onUp(up);
-      if (!up && !closed && !retry) retry = setTimeout(() => { retry = null; const old = ch; ch = null; if (old) sb.removeChannel(old); connect(); }, 2500);
+      if (up && retry) { clearTimeout(retry); retry = null; } // la bibliothèque s'est reconnectée toute seule : on garde ce canal
+      if (!up && !closed && !retry) retry = setTimeout(async () => { ch = null; await sb.removeChannel(mine); retry = null; connect(); }, 2500);
     });
   };
   connect();

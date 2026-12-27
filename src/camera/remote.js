@@ -9,6 +9,7 @@ const EMPTY = { room: null, up: false, seen: 0, online: false, phase: 'off', sta
 let S = EMPTY; let link = null; let timer = null; const subs = new Set();
 let allowed = false; // la base accepte les images de cette liaison
 let tried = 0;
+let lost = null; // une coupure de quelques secondes se répare seule : on ne l'affiche pas
 async function allow() { tried = Date.now(); const want = camShare(); try { if (want) await camOpen(S.room); else if (load('camRoomOpen', false)) await camClose(S.room); save('camRoomOpen', want); allowed = want; } catch { allowed = false; } }
 const set = (p) => { S = { ...S, ...p }; for (const f of subs) f(); };
 
@@ -24,7 +25,7 @@ export const remote = {
     if (link) return;
     let room = load('camRoom', null); if (!validRoom(room)) { room = newRoom(); save('camRoom', room); }
     set({ ...EMPTY, room });
-    link = openLink(room, 'main', onMsg, (up) => { set({ up }); if (up) { remote.cmd('hi', { share: allowed }); allow().then(() => remote.cmd('hi', { share: allowed })); } });
+    link = openLink(room, 'main', onMsg, (up) => { if (up) { clearTimeout(lost); lost = null; set({ up }); } else if (!lost) lost = setTimeout(() => { lost = null; set({ up }); }, 4000); if (up) { remote.cmd('hi', { share: allowed }); allow().then(() => remote.cmd('hi', { share: allowed })); } });
     timer = setInterval(() => { if (S.online && Date.now() - S.seen > 9000) set({ online: false }); else if (S.up) { if (camShare() && !allowed && Date.now() - tried > 20000) allow(); remote.cmd(S.online ? 'ping' : 'hi', { share: allowed }); } }, 3000);
   },
   share() { if (link) allow().then(() => remote.cmd('ping', { share: allowed })); },
@@ -33,7 +34,7 @@ export const remote = {
   // la caméra observe pendant qu'on saisit à la main
   observing: () => load('camObs', false) === true,
   observe(v) { save('camObs', v); if (v) remote.start(); else { remote.cmd('stop'); remote.stop(); } for (const f of subs) f(); },
-  stop() { link?.close(); link = null; clearInterval(timer); set(EMPTY); },
+  stop() { link?.close(); link = null; clearInterval(timer); clearTimeout(lost); lost = null; set(EMPTY); },
   cmd(c, o = {}) { return link?.send({ t: 'cmd', c, at: Date.now(), ...o }); },
 };
 export const useRemote = () => useSyncExternalStore(remote.sub, remote.get);
