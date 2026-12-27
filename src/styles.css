@@ -634,6 +634,8 @@ html.playing body { position: fixed; inset: 0; width: 100%; }
 .cam-pill.flat { position: static; align-self: center; background: none; font-size: 16px; }
 .cam-msg { width: 100%; background: var(--accent-bg); border: 1px solid var(--accent); border-radius: 12px; padding: 9px 12px; text-align: center; font-weight: 700; color: var(--text); }
 .cam-msg.warn { background: var(--card); border-color: #ffc24b; }
+/* toujours la place de deux lignes : l'aperçu ne change pas de taille quand le message change */
+.cam-slot .cam-msg:not(.ask) { min-height: calc(2lh + 20px); line-height: 1.3; display: flex; align-items: center; justify-content: center; }
 .cam-tools { width: 100%; gap: 8px; }
 .cam-tools .btn { height: 44px; font-size: 14px; padding: 0 8px; }
 .cam-msg.ask { display: flex; flex-direction: column; gap: 8px; }

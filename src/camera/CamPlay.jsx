@@ -94,9 +94,11 @@ export function CamPanel({ cam, next, solo }) {
   );
 }
 function CamImage({ img, doubt = new Set() }) {
+  // l'image précédente reste dessous le temps que la nouvelle s'affiche : sans ça l'aperçu clignote sur iPhone
+  const layers = useRef([]); if (layers.current[layers.current.length - 1] !== img.src) layers.current = [...layers.current.slice(-1).filter((x) => x !== img.src), img.src];
   return (
     <svg viewBox={`0 0 ${img.w} ${img.h}`} aria-label="Cible vue par le téléphone caméra">
-      <image href={img.src} width={img.w} height={img.h} />
+      {layers.current.map((src) => <image key={src} href={src} width={img.w} height={img.h} />)}
       {img.tips.map((t) => <circle key={t.id} cx={t.x * img.w} cy={t.y * img.h} r={img.w * 0.026} fill="none" stroke={doubt.has(t.id) ? '#ffc24b' : '#ff4fd8'} strokeWidth={img.w * 0.008} />)}
     </svg>
   );
