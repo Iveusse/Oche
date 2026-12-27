@@ -34,7 +34,7 @@ export const remote = {
   observing: () => load('camObs', false) === true,
   observe(v) { save('camObs', v); if (v) remote.start(); else { remote.cmd('stop'); remote.stop(); } for (const f of subs) f(); },
   stop() { link?.close(); link = null; clearInterval(timer); set(EMPTY); },
-  cmd(c, o = {}) { return link?.send({ t: 'cmd', c, ...o }); },
+  cmd(c, o = {}) { return link?.send({ t: 'cmd', c, at: Date.now(), ...o }); },
 };
 export const useRemote = () => useSyncExternalStore(remote.sub, remote.get);
 export const camUrl = (room) => `${location.origin}/?cam=${room}`;
