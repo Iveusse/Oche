@@ -1,3 +1,4 @@
+import { OTHER_GAMES } from '../lib/links.js';
 import { camBeta, camShare, setCamBeta, setCamShare } from '../camera/link.js';
 import { remote } from '../camera/remote.js';
 import { drinksOn, setDrinksOn } from '../lib/hidden.js';
@@ -143,6 +144,7 @@ export function SettingsSheet({ onClose, onProfile, demo, onDemo, players = [], 
       )}
 
       <button className="btn btn-ghost" onClick={() => { onClose(); onProfile(); }}>Changer de profil</button>
+      <a className="btn btn-ghost" href={OTHER_GAMES} target="_blank" rel="noopener">Mes autres jeux</a>
       <div className="small muted" style={{ textAlign: 'center' }}>Les réglages sont gardés sur ce téléphone.</div>
       {onResetPlayer && <ResetZone players={players} onReset={onResetPlayer} />}
     </Sheet>
