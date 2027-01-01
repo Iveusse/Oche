@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTrace } from '../src/camera/trace.js';
 
-const turn = (id) => ({ id, engine: 2, done: true, checked: true, darts: [{ key: `${id}.1`, before: `a${id}`, after: `b${id}`, got: { seg: 1, mult: 1 }, truth: { seg: 20, mult: 1 } }] });
+const turn = (id) => ({ id, engine: 3, done: true, checked: true, darts: [{ key: `${id}.1`, before: `a${id}`, after: `b${id}`, got: { seg: 1, mult: 1 }, truth: { seg: 20, mult: 1 } }] });
 vi.mock('../src/camera/store.js', () => ({
   allTurns: async () => [turn(1), turn(2)],
   allOdd: async () => [],

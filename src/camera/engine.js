@@ -275,7 +275,7 @@ export function detect(ref, cur, cal, opt = {}) {
   const cands = comp.list.filter((c) => c.area > minA).sort((a, b) => b.area - a.area).slice(0, 4);
   if (!cands.length) return { kind: 'none', ...base };
   let best = null;
-  for (const c of cands) { const r = fitDart(dm, cur, occ, M, w, h, comp, c, cal, mm, T, opt.tipRatio || 0); if (r && (!best || r.q > best.q)) best = r; }
+  for (const c of cands) { const r = fitDart(dm, cur, occ, M, w, h, comp, c, cal, mm, T, opt.tipRatio || 0); if (r && (!best || r.q > best.q)) best = { ...r, piece: { comp, id: c.id } }; }
   if (!best) return { kind: 'none', ...base };
   const [x, y] = unproject(cal, ...best.tip); const wd = wireDistance(x, y, cal.rings);
   // est-ce que ça ressemble à une fléchette plantée ? longueur réelle et direction
@@ -285,16 +285,28 @@ export function detect(ref, cur, cal, opt = {}) {
   return { kind: 'dart', ...base, ...best, len3, dev, x, y, hit: hitTest(x, y, cal.rings), wire: wd, sure: Math.min(1, wd / 2.5) * best.conf, near };
 }
 
+// Après la première, ce qui reste est souvent un bout de la même fléchette, son ombre, ou le décor qui bouge (rideau).
+export function suspect(q, before) {
+  if (Math.hypot(q.x, q.y) > 200) return true;
+  return before.some((d) => {
+    const L = Math.hypot(d.tail[0] - d.tip[0], d.tail[1] - d.tip[1]) || 1; const cx = (d.tail[0] - d.tip[0]) / L; const cy = (d.tail[1] - d.tip[1]) / L; const dx = q.tip[0] - d.tip[0]; const dy = q.tip[1] - d.tip[1];
+    const a = (dx * cx + dy * cy) / q.mm; const o = Math.abs(-dx * cy + dy * cx) / q.mm; return o < 6 && a > -6 && a < L / q.mm;
+  });
+}
+
 // Toutes les nouvelles fléchettes entre deux images : si on lance vite, il peut y en avoir plusieurs d'un coup.
 export function detectAll(ref, cur, cal, opt = {}, max = 3) {
   const first = detect(ref, cur, cal, opt); if (first.kind !== 'dart') return { first, more: [] };
-  const { w, h } = ref; const ban = new Uint8Array(w * h); const more = []; let r = first; const all = [first];
-  while (all.length < max) {
+  const { w, h } = ref; const ban = new Uint8Array(w * h); const more = []; let r = first; const all = [first]; let bad = 0;
+  while (more.length + 1 < max) {
     const { tip, tail, mm } = r; const L = Math.hypot(tail[0] - tip[0], tail[1] - tip[1]) || 1; const cx = (tail[0] - tip[0]) / L; const cy = (tail[1] - tip[1]) / L; let left = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!first.mask[i] || ban[i]) continue; const dx = x - tip[0]; const dy = y - tip[1]; const a = dx * cx + dy * cy; const o = Math.abs(-dx * cy + dy * cx); if (a > -7 * mm && a < L + 12 * mm && o < (a > L * 0.5 ? 24 : 6) * mm) ban[i] = 1; else left++; }
     if (left < 260 * mm * mm) break; const q = detect(ref, cur, cal, { ...opt, ban });
-    if (q.kind !== 'dart' || q.guessed || q.hidden || q.conf < 0.5 || q.len3 < 90 || q.len3 > 220 || q.dev > 0.6 || all.some((d) => Math.hypot(d.x - q.x, d.y - q.y) < 4)) break;
-    more.push(q); all.push(q); r = q;
+    if (q.kind !== 'dart' || q.hidden || q.conf < 0.5 || q.len3 < 90 || q.len3 > 220 || q.dev > 0.6) break;
+    const junk = suspect(q, all); all.push(q); r = q;
+    if (!junk) { more.push(q); continue; }
+    if (++bad > 4) break; const { comp, id } = q.piece; // un reste : on efface tout le morceau et on cherche ailleurs
+    for (let i = 0; i < ban.length; i++) if (comp.of(i % w, (i / w) | 0) === id) ban[i] = 1;
   }
   return { first, more };
 }
@@ -359,7 +371,12 @@ function fitDart(dm, cur, occ, M, w, h, comp, c, cal, mm, T, tipRatio) {
   const tail = [tip[0] + c2 * total, tip[1] + s2 * total]; const cut = tail[0] < 6 || tail[1] < 6 || tail[0] > w - 6 || tail[1] > h - 6;
   let guessed = false; let ratio = null; let conf = Math.max(0.2, Math.min(1, end.fill * 1.1)) * Math.min(1, total / (30 * mm));
   if (nose !== null && !cut && back.ok) ratio = nose / total;
-  else if (!cut && cutAtDark(dm, w, h, tip, c2, s2, mm)) { const lack = 3.5 * mm; tip = [tip[0] - c2 * lack, tip[1] - s2 * lack]; guessed = true; conf *= 0.5; } // pointe noire qui disparaît pile au passage sur du noir : elle continue dedans
+  else if (!cut && cutAtDark(dm, w, h, tip, c2, s2, mm)) {
+    // le trait s'arrête au bord d'un secteur noir : soit il y continue (fil recouvert), soit la pointe est plantée juste avant (fil visible)
+    const stop = lightGap(dm, cur, w, h, tip, c2, s2, mm);
+    if (stop === null) { const lack = 3.5 * mm; tip = [tip[0] - c2 * lack, tip[1] - s2 * lack]; guessed = true; conf *= 0.5; }
+    else tip = [tip[0] + c2 * stop, tip[1] + s2 * stop];
+  }
   if (ext.hid) conf *= 0.5;
   return { tip, tail, q: total * end.fill, conf, hidden: ext.hid, guessed, ratio, th: th2, len: total / mm, blunt: nose !== null ? nose / mm : -1, back: back.a / mm, sharp: back.ok };
 }
@@ -380,6 +397,21 @@ function profile(E, occ, w, h, ox, oy, ca, sa, mm, T) {
 function cutAtDark(dm, w, h, tip, c, s, mm) {
   const sum = (a0, a1) => { let v = 0; let n = 0; for (let a = a0; a <= a1; a += 0.5) { const X = Math.round(tip[0] - c * a * mm); const Y = Math.round(tip[1] - s * a * mm); if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = (Y * w + X) * 3; v += dm.lo[q] + dm.lo[q + 1] + dm.lo[q + 2] + dm.hi[q] + dm.hi[q + 1] + dm.hi[q + 2]; n++; } return n ? v / n / 2 : 999; };
   return sum(2, 6) < 130 && sum(-4, -1.5) > 260;
+}
+const GAPW = 0.3; const GAPK = 0.5; const GAPM = 0.5; // demi-largeur (mm) ; part de lumière où le fond est visible ; marge (mm)
+// Remonte le trait depuis la fléchette : où le fond clair redevient-il visible avant le noir ? null : jamais, le trait passe dans le noir.
+export function lightGap(dm, cur, w, h, tip, c, s, mm) {
+  const { lo, hi, G } = dm; const d = cur.data;
+  for (let a = 5 * mm; a >= -3 * mm; a -= 0.25) {
+    let k = 9; let bright = 0;
+    for (let o = -GAPW * mm; o <= GAPW * mm + 0.01; o += 0.5) {
+      const X = Math.round(tip[0] + c * a - s * o); const Y = Math.round(tip[1] + s * a + c * o); if (X < 1 || Y < 1 || X >= w - 1 || Y >= h - 1) continue;
+      const p = Y * w + X; const q = p * 3; const r = p * 4; const ref = ((lo[q] + lo[q + 1] + lo[q + 2] + hi[q] + hi[q + 1] + hi[q + 2]) / 2) * G[p];
+      if (Math.abs(o) < 0.3) bright = ref; k = Math.min(k, (d[r] + d[r + 1] + d[r + 2] + 20) / (ref + 20));
+    }
+    if (bright < 200) return null; if (k > GAPK) return a + GAPM * mm;
+  }
+  return null;
 }
 // Repart du bout grossier et cherche où commence vraiment le trait fin (côtés comparés tout près : 2,4 mm).
 function sharpTip(dm, cur, w, h, tip, c, s, mm) {

@@ -5,14 +5,15 @@ import { findBoard } from './finder.js';
 import { compare, score } from './compare.js';
 import * as db from './store.js';
 import { createTrace } from './trace.js';
+import * as motion from './motion.js';
 
-const ENGINE = 2; // à augmenter quand la lecture change : on n'envoie que les erreurs du moteur actuel
+const ENGINE = 3; // à augmenter quand la lecture change : on n'envoie que les erreurs du moteur actuel
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const canvas = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d', { willReadFrequently: true })]; };
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(`oche.cam.${k}`)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(`oche.cam.${k}`, JSON.stringify(v)); } catch { /* tant pis */ } } };
 
 export function createSession(video, { onState, onImage, onSend = null }) {
-  const G = { phase: 'off', status: '', info: null, turn: null, n: 0, visits: 0, visit: false, pending: null, tally: ls.get('tally2', { n: 0, ok: 0 }), ratios: ls.get('ratios', []), log: [], closed: false, high: ls.get('high', true) };
+  const G = { phase: 'off', status: '', info: null, turn: null, n: 0, visits: 0, visit: false, pending: null, tally: ls.get('tally3', { n: 0, ok: 0 }), ratios: ls.get('ratios', []), log: [], closed: false, high: ls.get('high', true) };
   const [work, wg] = canvas(); const [tiny, tg] = canvas(); const [fc, fg] = canvas(); const [out, og] = canvas();
   let stream = null; let lock = null; let run = 0; let reopening = false;
   // ---------- calcul dans un worker ----------
@@ -102,7 +103,7 @@ export function createSession(video, { onState, onImage, onSend = null }) {
   async function take() { const img = await grab(); const id = ++ids; const r = await ask('load', { id, img }, [img.data.buffer]); return { id, ...r }; }
   const tidy = () => ask('keep', { ids: [G.empty, G.ref, G.turn?.last, ...(G.turn ? [...G.turn.darts, ...G.turn.ghosts] : []).flatMap((d) => [d.before, d.after])] });
   function small() { const c = G.crop; const w = 200; const h = Math.round((w * c.h) / c.w); if (tiny.width !== w || tiny.height !== h) { tiny.width = w; tiny.height = h; } tg.drawImage(video, c.x, c.y, c.w, c.h, 0, 0, w, h); const d = tg.getImageData(0, 0, w, h).data; const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = (d[i * 4] + 2 * d[i * 4 + 1] + d[i * 4 + 2]) >> 2; return o; }
-  function moved(a, b) { const m = G.zone; let s = 0; let k = 0; for (let i = 0; i < a.length; i++) if (m[i]) { s += b[i] - a[i]; k++; } s /= k; let n = 0; for (let i = 0; i < a.length; i++) if (m[i] && Math.abs(b[i] - a[i] - s) > 16) n++; return n / k; }
+  const moved = (a, b) => motion.moved(a, b, G.zone); const changed = (a, b) => motion.changed(a, b, G.zone);
   const ratio = () => { const r = G.ratios; return r.length >= 5 ? [...r].sort((a, b) => a - b)[r.length >> 1] : 0; };
   const inPlay = () => (G.turn && !G.turn.cleared ? G.turn.darts : []);
   const boardImage = () => sendImage(work, 0, 0, work.width, work.height, 760, 0.62, 'play', null, inPlay().map((d) => ({ id: d.id, x: d.tip[0] / work.width, y: d.tip[1] / work.height })));
@@ -112,7 +113,7 @@ export function createSession(video, { onState, onImage, onSend = null }) {
     const w = 200; const h = Math.round((w * G.crop.h) / G.crop.w); const k = G.crop.ow / w; G.zone = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [X, Y] = unproject(G.cal, x * k, y * k); G.zone[y * w + x] = X * X + Y * Y < 205 * 205 ? 1 : 0; }
     await ask('base', { id: 0, img: { ...f.img, data: new Uint8ClampedArray(f.img.data) }, c: { H: G.cal.H, k: G.cal.k, cam: G.cal.cam, rings: G.cal.rings } }); if (me !== run) return; let id = 0;
     for (let i = 0; !id; i++) { const c = await take(); if (me !== run) return; if (c.ok) { const d = await ask('detect', { a: 0, b: c.id }); if (me !== run) return; if (d.area < 160 || (i > 14 && d.kind === 'none')) { id = c.id; break; } } if (i > 1) say('Dégage la cible, je prends l\'image de départ'); await sleep(400); }
-    G.empty = G.ref = id; G.prev = null; G.state = 'jeu'; G.calm = 0; G.lost = 0; G.dirty = false; say('Prêt'); boardImage(); tick(me);
+    G.empty = G.ref = id; G.prev = G.seen = null; G.faint = G.late = 0; G.state = 'jeu'; G.calm = 0; G.lost = 0; G.dirty = false; say('Prêt'); boardImage(); tick(me);
   }
   async function tick(me) {
     let busy = 0; let peak = 0; let last = Date.now();
@@ -120,13 +121,16 @@ export function createSession(video, { onState, onImage, onSend = null }) {
       await sleep(110); if (me !== run) return; if (Date.now() - last > 600) trace.add('trou', Date.now() - last); last = Date.now(); if (document.hidden || reopening || video.readyState < 2) continue; if (video.videoWidth !== G.vw) { search(); return; }
       const s = small(); if (!G.prev) { G.prev = s; continue; } const m = moved(G.prev, s); G.prev = s;
       if (m > 0.004) { if (m > 0.2) G.visit = true; G.calm = 0; G.dirty = true; if (!busy) { busy = Date.now(); peak = 0; trace.add('bouge', m); } peak = Math.max(peak, m); if (Date.now() - busy > 6000 && G.state === 'jeu') say('Ça bouge devant la cible, j\'attends'); continue; } if (busy) { trace.add('calme', peak); busy = 0; }
+      // quelque chose de nouveau depuis la dernière photo, sans vrai mouvement : trois fois de suite, on regarde
+      G.faint = !G.dirty && G.state === 'jeu' && inPlay().length < 3 && Date.now() - (G.fresh || 0) > 800 && changed(G.seen, s) ? (G.faint || 0) + 1 : 0; if (G.faint >= 3) { trace.add('discret'); G.faint = 0; G.dirty = true; G.calm = 2; }
       if (!G.dirty) { if ((G.state === 'jeu' && !inPlay().length && Date.now() - (G.fresh || 0) > 12000) || (G.lost && Date.now() - G.lost > 1500)) G.dirty = true; else continue; }
       if (++G.calm < 3) continue; G.dirty = false; G.fresh = Date.now(); const from = Date.now(); try { await look(me); } catch (e) { note(`erreur ${e.message}`); } trace.add('analyse', Date.now() - from); last = Date.now();
     }
   }
   const found = () => { G.lost = 0; };
   async function look(me) {
-    const from = Date.now(); const cur = await take(); if (me !== run) return; trace.add('photo', Date.now() - from); if (moved(G.prev, small()) > 0.004) { trace.add('rebouge'); G.dirty = true; G.calm = 0; return; } if (!cur.ok) { await lostBoard(me, cur); return; }
+    const from = Date.now(); const cur = await take(); if (me !== run) return; trace.add('photo', Date.now() - from); const end = small(); const late = changed(G.prev, end) && (G.late = (G.late || 0) + 1) < 4; // une fléchette arrivée pendant la photo y serait transparente
+    if (late || moved(G.prev, end) > 0.004) { trace.add('rebouge'); G.dirty = true; G.calm = 0; return; } G.late = 0; G.seen = G.prev; if (!cur.ok) { await lostBoard(me, cur); return; }
     const on = inPlay(); let area = 0;
     if (on.length) {
       const e = await ask('detect', { a: G.empty, b: cur.id }); if (me !== run) return; area = e.area; const peak = Math.max(G.areaE || 0, 1);
@@ -169,7 +173,7 @@ export function createSession(video, { onState, onImage, onSend = null }) {
   }
 
   // ---------- la volée saisie à la main sur l'autre téléphone sert de corrigé ----------
-  const tallyUp = (cmp, k) => { const c = score(cmp); G.tally = { n: G.tally.n + k * c.n, ok: G.tally.ok + k * c.ok }; ls.set('tally2', G.tally); };
+  const tallyUp = (cmp, k) => { const c = score(cmp); G.tally = { n: G.tally.n + k * c.n, ok: G.tally.ok + k * c.ok }; ls.set('tally3', G.tally); };
   function settle(t) {
     if (t.hits) { t.cmp = compare([...t.darts, ...t.ghosts].map((d) => ({ id: d.id, got: d.got, near: d.near })), t.hits); if (t.cleared) { if (t.counted) tallyUp(t.counted, -1); t.counted = t.cmp; tallyUp(t.cmp, 1); note(`corrigé : ${t.cmp.map((c) => `${c.got ? label(c.got) : 'pas vue'}/${c.truth ? (c.truth.any ? 'ailleurs' : label(c.truth)) : 'fantôme'}`).join(' ')}`); } }
     return record(t);
