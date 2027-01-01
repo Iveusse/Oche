@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lightGap, suspect } from '../src/camera/engine.js';
+import { changed, moved } from '../src/camera/motion.js';
 
 // Fond clair à droite de x = 50, noir à gauche ; un trait sombre horizontal arrive par la droite et s'arrête à x = end.
 const w = 120; const h = 40; const mm = 2;
@@ -22,4 +23,9 @@ describe('caméra : fausses fléchettes en plus', () => {
   it('écarte un reste le long du corps', () => { expect(suspect(dart(40, 2, [600, 505]), [first])).toBe(true); });
   it('écarte ce qui est loin de la cible', () => { expect(suspect(dart(230, 0, [500, 900]), [first])).toBe(true); });
   it('garde une vraie fléchette voisine', () => { expect(suspect(dart(0, 15, [500, 530]), [first])).toBe(false); expect(suspect(dart(-20, 0, [460, 500]), [first])).toBe(false); });
+});
+describe('caméra : quand prendre la photo', () => {
+  const n = 22000; const zone = new Uint8Array(n).fill(1); const base = new Uint8Array(n).fill(60); const dart = (k) => { const o = base.slice(); o.fill(80, 0, k); return o; };
+  it('une fléchette peu contrastée déclenche une photo sans passer pour un mouvement', () => { expect(moved(base, dart(31), zone)).toBeLessThan(0.004); expect(changed(base, dart(31), zone)).toBe(true); });
+  it('ni un petit bruit ni la lumière générale ne déclenchent', () => { expect(changed(base, dart(8), zone)).toBe(false); expect(changed(base, base.map((v) => v + 25), zone)).toBe(false); expect(changed(null, base, zone)).toBe(false); });
 });

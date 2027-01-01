@@ -4,6 +4,7 @@ import { load, save } from './store.js';
 // teamOnly: 'qlik' = visible seulement par l'équipe qui a les thèmes Qlik.
 export const CHANGELOG = [
   { id: 13, date: '1er janvier', title: 'Caméra : une pointe mieux placée 🎯', items: [
+    'Elle prend aussi en photo les fléchettes sombres sur un secteur noir, qui passaient parfois inaperçues',
     'Une pointe plantée juste avant un secteur noir n\'est plus comptée dans ce secteur',
     'La caméra n\'invente presque plus de fléchettes à partir d\'un reste d\'image ou du rideau qui bouge',
     'Son pourcentage de réussite repart de zéro, pour mesurer cette nouvelle version',

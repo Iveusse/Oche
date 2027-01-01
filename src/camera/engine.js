@@ -275,7 +275,7 @@ export function detect(ref, cur, cal, opt = {}) {
   const cands = comp.list.filter((c) => c.area > minA).sort((a, b) => b.area - a.area).slice(0, 4);
   if (!cands.length) return { kind: 'none', ...base };
   let best = null;
-  for (const c of cands) { const r = fitDart(dm, cur, occ, M, w, h, comp, c, cal, mm, T, opt.tipRatio || 0); if (r && (!best || r.q > best.q)) best = r; }
+  for (const c of cands) { const r = fitDart(dm, cur, occ, M, w, h, comp, c, cal, mm, T, opt.tipRatio || 0); if (r && (!best || r.q > best.q)) best = { ...r, piece: { comp, id: c.id } }; }
   if (!best) return { kind: 'none', ...base };
   const [x, y] = unproject(cal, ...best.tip); const wd = wireDistance(x, y, cal.rings);
   // est-ce que ça ressemble à une fléchette plantée ? longueur réelle et direction
@@ -302,9 +302,11 @@ export function detectAll(ref, cur, cal, opt = {}, max = 3) {
     const { tip, tail, mm } = r; const L = Math.hypot(tail[0] - tip[0], tail[1] - tip[1]) || 1; const cx = (tail[0] - tip[0]) / L; const cy = (tail[1] - tip[1]) / L; let left = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!first.mask[i] || ban[i]) continue; const dx = x - tip[0]; const dy = y - tip[1]; const a = dx * cx + dy * cy; const o = Math.abs(-dx * cy + dy * cx); if (a > -7 * mm && a < L + 12 * mm && o < (a > L * 0.5 ? 24 : 6) * mm) ban[i] = 1; else left++; }
     if (left < 260 * mm * mm) break; const q = detect(ref, cur, cal, { ...opt, ban });
-    if (q.kind !== 'dart' || q.guessed || q.hidden || q.conf < 0.5 || q.len3 < 90 || q.len3 > 220 || q.dev > 0.6) break;
+    if (q.kind !== 'dart' || q.hidden || q.conf < 0.5 || q.len3 < 90 || q.len3 > 220 || q.dev > 0.6) break;
     const junk = suspect(q, all); all.push(q); r = q;
-    if (!junk) more.push(q); else if (++bad > 2) break; // un reste : on l'efface et on cherche ailleurs
+    if (!junk) { more.push(q); continue; }
+    if (++bad > 4) break; const { comp, id } = q.piece; // un reste : on efface tout le morceau et on cherche ailleurs
+    for (let i = 0; i < ban.length; i++) if (comp.of(i % w, (i / w) | 0) === id) ban[i] = 1;
   }
   return { first, more };
 }
