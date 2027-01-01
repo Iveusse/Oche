@@ -6,13 +6,13 @@ import { compare, score } from './compare.js';
 import * as db from './store.js';
 import { createTrace } from './trace.js';
 
-const ENGINE = 2; // à augmenter quand la lecture change : on n'envoie que les erreurs du moteur actuel
+const ENGINE = 3; // à augmenter quand la lecture change : on n'envoie que les erreurs du moteur actuel
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const canvas = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d', { willReadFrequently: true })]; };
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(`oche.cam.${k}`)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(`oche.cam.${k}`, JSON.stringify(v)); } catch { /* tant pis */ } } };
 
 export function createSession(video, { onState, onImage, onSend = null }) {
-  const G = { phase: 'off', status: '', info: null, turn: null, n: 0, visits: 0, visit: false, pending: null, tally: ls.get('tally2', { n: 0, ok: 0 }), ratios: ls.get('ratios', []), log: [], closed: false, high: ls.get('high', true) };
+  const G = { phase: 'off', status: '', info: null, turn: null, n: 0, visits: 0, visit: false, pending: null, tally: ls.get('tally3', { n: 0, ok: 0 }), ratios: ls.get('ratios', []), log: [], closed: false, high: ls.get('high', true) };
   const [work, wg] = canvas(); const [tiny, tg] = canvas(); const [fc, fg] = canvas(); const [out, og] = canvas();
   let stream = null; let lock = null; let run = 0; let reopening = false;
   // ---------- calcul dans un worker ----------
@@ -169,7 +169,7 @@ export function createSession(video, { onState, onImage, onSend = null }) {
   }
 
   // ---------- la volée saisie à la main sur l'autre téléphone sert de corrigé ----------
-  const tallyUp = (cmp, k) => { const c = score(cmp); G.tally = { n: G.tally.n + k * c.n, ok: G.tally.ok + k * c.ok }; ls.set('tally2', G.tally); };
+  const tallyUp = (cmp, k) => { const c = score(cmp); G.tally = { n: G.tally.n + k * c.n, ok: G.tally.ok + k * c.ok }; ls.set('tally3', G.tally); };
   function settle(t) {
     if (t.hits) { t.cmp = compare([...t.darts, ...t.ghosts].map((d) => ({ id: d.id, got: d.got, near: d.near })), t.hits); if (t.cleared) { if (t.counted) tallyUp(t.counted, -1); t.counted = t.cmp; tallyUp(t.cmp, 1); note(`corrigé : ${t.cmp.map((c) => `${c.got ? label(c.got) : 'pas vue'}/${c.truth ? (c.truth.any ? 'ailleurs' : label(c.truth)) : 'fantôme'}`).join(' ')}`); } }
     return record(t);

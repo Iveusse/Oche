@@ -3,6 +3,11 @@ import { load, save } from './store.js';
 // Nouveautés affichées à l'ouverture. À CHAQUE mise en ligne visible : ajouter une entrée EN HAUT, avec un id + 1.
 // teamOnly: 'qlik' = visible seulement par l'équipe qui a les thèmes Qlik.
 export const CHANGELOG = [
+  { id: 13, date: '1er janvier', title: 'Caméra : une pointe mieux placée 🎯', items: [
+    'Une pointe plantée juste avant un secteur noir n\'est plus comptée dans ce secteur',
+    'La caméra n\'invente presque plus de fléchettes à partir d\'un reste d\'image ou du rideau qui bouge',
+    'Son pourcentage de réussite repart de zéro, pour mesurer cette nouvelle version',
+  ] },
   { id: 12, date: '31 décembre', title: 'Mes autres jeux 🎮', items: [
     'Un bouton en bas des Réglages ouvre la page de mes autres jeux : quiz, petit bac, course sur la télé…',
   ] },
